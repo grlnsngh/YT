@@ -19,7 +19,8 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 
 ## 🚀 Features
 
-- Download videos in the quality you choose, up to 4K, or audio only, picked from clear quality cards that show each size before you download
+- Download videos in the quality you choose, up to 4K, picked from clear quality cards that show each size before you download
+- Save just the sound as **MP3** (plays everywhere) or in its original audio format, and optionally save English **subtitles** (`.srt`) next to the video
 - A clean interface that follows your Windows light or dark setting, with a one-click **Paste** button
 - Real-time progress with speed and time remaining, also on the taskbar button
 - A Windows notification when a download finishes while you're in another window, and the PC won't go to sleep mid-download
@@ -28,7 +29,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 - Remembers your download folder and your history between launches
 - Plain-English error messages ("This video is private", "Your disk is full"), not raw logs
 - Installs per user (no admin rights) and sets up its own tools on first launch
-- Keeps yt-dlp up to date automatically, because YouTube changes often
+- Keeps yt-dlp up to date automatically, because YouTube changes often, and tells you when a new version of the app is out
 - Hardened: the window can't be pointed at other websites, links are validated, and the app uses a current Electron
 
 ## 💾 Installing (Windows)
@@ -54,7 +55,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 1. **Open the app** (the first time, wait for setup to finish)
 2. **Paste a video link** (press Enter or click **Get info**)
 3. See the title, thumbnail and the available qualities with their sizes
-4. **Pick a format** from the dropdown, or choose _Audio only_
+4. **Pick a quality** card, or choose _Audio only_ / _MP3_. For videos you can tick **Also save English subtitles**
 5. **Click "Download"**. Click **Cancel** to stop it. When it finishes, **Show in folder** reveals the file
 6. Files are saved to `Downloads\YT-Downloads` unless you choose another folder with **Change**; the app remembers your choice
 
@@ -68,6 +69,10 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 Files go into a folder named after the playlist, numbered by their position in the playlist (`01 - …`, `03 - …`), so they sort in order even if you only picked some. A video that is private, deleted or fails is skipped and listed in the summary at the end; running the same download again skips files you already have, so it's safe to retry. **Open folder** appears when it's done.
 
 Limits: YouTube **Mixes** (the endless auto-generated "radio" playlists) can't be downloaded as playlists, and very large playlists show their first 500 videos.
+
+### Which sites work
+
+YouTube is the main target and works best (videos, playlists, audio). Many other open sites that [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) also work for single videos. **Services that protect their videos with DRM (Netflix, Prime Video, Disney+, Hulu, Max and similar) can't be downloaded**, and this app doesn't try to get around that: pasting such a link shows a clear message.
 
 ## 🧑‍💻 Running from source
 
@@ -83,7 +88,7 @@ On Windows you can double-click **`start.bat`** instead. It runs `npm install` f
 - You do **not** need to install yt-dlp or ffmpeg yourself. When running from source the app looks for them in this order: its own downloaded copy, then `yt-dlp.exe` / `ffmpeg.exe` next to `main.js`, then your `PATH`. If none are found it downloads them, exactly like the installed version.
 - DevTools are off by default. To open them (PowerShell): `$env:OPEN_DEVTOOLS=1; npm run dev`
 - Prefer two terminals? Run `npm run react-bg` in one and `npm start` in the other.
-- `npm test` runs the automated tests (links, error messages, folder names, size estimates, security checks, saved settings).
+- `npm test` runs the automated tests (links, error messages, DRM-site messages, folder names, size estimates, security checks, saved settings, update check).
 
 ## ⚡ Building the installer
 
@@ -95,7 +100,7 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
 
 `npm run pack` makes an unpacked app in `dist/win-unpacked/` for quick testing without building an installer.
 
-**Publishing a release:** bump `version` in `package.json`, run `npm run build`, then create a GitHub Release and attach the `.exe` from `dist/`.
+**Publishing a release:** bump `version` in `package.json`, commit, then push a tag such as `v1.3.0`. The GitHub Action in `.github/workflows/release.yml` runs the tests, builds the installer and publishes the release with its SHA-256 checksum. (You can also build locally with `npm run build` and attach the `.exe` from `dist/` to a release by hand; the Action skips publishing when the release already exists.)
 
 ## 📁 Project Structure
 
@@ -120,6 +125,7 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
         ├── ipcHandlers.js     # Messages between the UI and main process
         ├── security.js        # Only the app's own page may navigate or call in
         ├── errors.js          # Turns yt-dlp output into plain-English messages
+        ├── updateCheck.js     # Tells you when a newer release is available
         ├── jobs.js            # Keep-awake, taskbar progress, notifications
         ├── url.js, command.js, process.js   # Link checks, safe paths, stopping downloads
         └── utils.js           # Download folder, remembered between launches
