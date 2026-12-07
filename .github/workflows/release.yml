@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   windows:
@@ -21,13 +22,48 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Checksum
+      - name: Locate installer
         shell: pwsh
         run: |
           $f = Get-ChildItem dist -Filter '*Setup*.exe' | Select-Object -First 1
+          "INSTALLER=$($f.FullName)" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+
+      # Code signing (SignPath Foundation, free for open source). Off until the
+      # repository variable SIGNPATH_ENABLED is 'true'; see docs/SIGNING.md.
+      - name: Upload unsigned installer
+        if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.INSTALLER }}
+          archive: false
+      - name: Sign installer with SignPath
+        if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          output-artifact-directory: signed
+          skip-decompress: true
+          # A person approves each release in SignPath; allow time for that.
+          wait-for-completion-timeout-in-seconds: 21600
+      - name: Use the signed installer
+        if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem signed -Filter '*.exe' | Select-Object -First 1
+          if (-not $f) { throw 'SignPath returned no installer.' }
+          "INSTALLER=$($f.FullName)" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $f = Get-Item $env:INSTALLER
           $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
           "$hash  $($f.Name)" | Out-File -Encoding ascii "$($f.FullName).sha256"
-          "INSTALLER=$($f.FullName)" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
       - name: Publish release
         shell: pwsh
         env:

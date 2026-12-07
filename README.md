@@ -169,7 +169,9 @@ This tool is for educational purposes only. Please respect YouTube's Terms of Se
 
 ### Windows says "unknown publisher" or blocks the installer
 
-The installer isn't code-signed. Choose **More info → Run anyway**. If your antivirus quarantines it, you can build it yourself from source (see above).
+The installer isn't code-signed yet, and it's new, so Windows SmartScreen doesn't recognise it. That's not a verdict that it's harmful. Choose **More info → Run anyway**. To be sure you have the genuine file, compare its SHA-256 with the one in the release notes (`Get-FileHash .\Video-Downloader-Setup-<version>.exe -Algorithm SHA256`). If your antivirus quarantines it, you can build it yourself from source (see above).
+
+Free code signing for this open-source project is being set up: see the [code signing policy](CODE_SIGNING_POLICY.md).
 
 ### Setup fails on first launch
 
