@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const { getCurrentDownloadDir } = require("./utils");
 const { splitCommand } = require("./command");
+const { isPlaylistOnlyUrl, PLAYLIST_MESSAGE } = require("./url");
 
 // Folder holding ffmpeg.exe, passed to yt-dlp so it can merge video + audio.
 // Null means "let yt-dlp find ffmpeg itself" (e.g. one on PATH).
@@ -97,12 +98,19 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
       resolve({ success: false, error: "yt-dlp command not set", url });
       return;
     }
+    if (isPlaylistOnlyUrl(url)) {
+      resolve({ success: false, error: PLAYLIST_MESSAGE, url });
+      return;
+    }
     const downloadDir = getCurrentDownloadDir();
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
     const cmdArgs = [
       ...baseArgs,
       "--encoding",
       "utf-8",
+      // A link like watch?v=X&list=RD... is a video that belongs to a playlist
+      // or YouTube "Mix". Without this, yt-dlp would download the whole list.
+      "--no-playlist",
       ...(ffmpegLocation ? ["--ffmpeg-location", ffmpegLocation] : []),
       url,
       "-f",
@@ -181,6 +189,10 @@ async function getVideoInfo(ytdlpCommand, url) {
   return new Promise((resolve, reject) => {
     if (!ytdlpCommand) {
       reject(new Error("yt-dlp command not set"));
+      return;
+    }
+    if (isPlaylistOnlyUrl(url)) {
+      reject(new Error(PLAYLIST_MESSAGE));
       return;
     }
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);

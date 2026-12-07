@@ -26,7 +26,7 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
     return { success: true, message: 'Download started' };
   });
 
-  const { getSizeForFormat } = require('./formatHelpers');
+  const { getSizeForFormat, groupVideoQualities, qualityName } = require('./formatHelpers');
   const path = require('node:path');
   const fs = require('fs');
   const os = require('os');
@@ -59,38 +59,12 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
           (f) => f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none')
         );
         const videoFormats = availableVideoFormats;
-        // YouTube names qualities by their 16:9-equivalent size, so a widescreen
-        // 3840x1620 video is "2160p" (4K), not "1620p". Group by that tier rather
-        // than raw pixel height, otherwise ultrawide/cinematic videos are
-        // mislabelled and split into odd entries (1620p, 810p, 540p...).
-        const getQualityTier = (f) => {
-          const w = f.width || 0;
-          if (w && w < f.height) return w; // portrait: short side
-          return Math.max(f.height, Math.round((w * 9) / 16));
-        };
-        const tiers = new Map(); // tier -> tallest format in that tier
-        for (const f of videoFormats) {
-          const tier = getQualityTier(f);
-          const best = tiers.get(tier);
-          if (!best || f.height > best.height) tiers.set(tier, f);
-        }
-        const sortedTiers = [...tiers.keys()].sort((a, b) => b - a);
-        const formatPromises = sortedTiers.map(async (tier) => {
-          const { height, width } = tiers.get(tier);
-          const formatString = `bestvideo[height=${height}]+bestaudio/best[height=${height}]`;
+        const formatPromises = groupVideoQualities(videoFormats).map(async (quality) => {
+          const formatString = `bestvideo[height=${quality.height}]+bestaudio/best[height=${quality.height}]`;
           const sizeStr = await getSizeForFormat(ytdlpCommandRef.value, formatString, url);
-          let label = `${tier}p`;
-          if (tier >= 2160) label += ' (4K Ultra HD)';
-          else if (tier >= 1440) label += ' (2K Quad HD)';
-          else if (tier >= 1080) label += ' (Full HD)';
-          else if (tier >= 720) label += ' (HD)';
-          else if (tier >= 480) label += ' (SD)';
-          // Show real dimensions when the video isn't 16:9
-          if (width && Math.abs(height - tier) > 2) label += ` · ${width}×${height}`;
-          label += ` - ${sizeStr}`;
           return {
             id: formatString,
-            name: label,
+            name: `${qualityName(quality)} - ${sizeStr}`,
           };
         });
         const formatResults = await Promise.all(formatPromises);
