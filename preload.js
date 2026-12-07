@@ -20,7 +20,7 @@ const on = (channel) => (callback) => {
 contextBridge.exposeInMainWorld('electronAPI', {
   // Single video
   getVideoInfo: (url) => ipcRenderer.invoke('get-video-info', url),
-  downloadVideo: (url, format) => ipcRenderer.invoke('download-video', url, format),
+  downloadVideo: (url, format, options) => ipcRenderer.invoke('download-video', url, format, options),
   cancelDownload: () => ipcRenderer.invoke('cancel-download'),
   showLastDownload: () => ipcRenderer.invoke('show-last-download'),
   onDownloadProgress: on('download-progress'),

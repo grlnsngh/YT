@@ -29,10 +29,11 @@ const MIX_MESSAGE =
 // Quality presets offered for a whole playlist. "Up to N" means the best stream
 // whose height is at most N, because not every video in a playlist has every
 // resolution.
-const QUALITY_PRESETS = ["best", "2160", "1440", "1080", "720", "480", "360", "audio"];
+const QUALITY_PRESETS = ["best", "2160", "1440", "1080", "720", "480", "360", "audio", "mp3"];
 
 function qualityToFormat(quality) {
   if (quality === "audio") return "bestaudio";
+  if (quality === "mp3") return "mp3";
   if (QUALITY_PRESETS.includes(quality) && quality !== "best") {
     return `bestvideo[height<=${quality}]+bestaudio/best[height<=${quality}]`;
   }

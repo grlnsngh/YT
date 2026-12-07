@@ -119,11 +119,11 @@ class ElectronService {
     this.api.onSetupProgress(callback);
   }
 
-  async downloadVideo(url, format) {
+  async downloadVideo(url, format, options) {
     if (!this.isAvailable()) {
       throw new Error('Electron API not available');
     }
-    return await this.api.downloadVideo(url, format);
+    return await this.api.downloadVideo(url, format, options);
   }
 
   async getVideoInfo(url) {

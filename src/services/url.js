@@ -49,4 +49,54 @@ function isSafeFormat(format) {
     /^[\w\[\]<>=!+\/,.*()&|^$ -]+$/.test(format) && !format.startsWith("-");
 }
 
-module.exports = { isPlaylistOnlyUrl, PLAYLIST_MESSAGE, INVALID_URL_MESSAGE, normalizeMediaUrl, isSafeFormat };
+// Streaming services that protect their videos with DRM (encryption tied to a
+// licensed player). They can't be downloaded, and this app doesn't try.
+const DRM_SITES = [
+  [/(^|\.)netflix\.com$/i, "Netflix"],
+  [/(^|\.)primevideo\.com$/i, "Prime Video"],
+  [/(^|\.)disneyplus\.com$/i, "Disney+"],
+  [/(^|\.)hotstar\.com$/i, "Disney+ Hotstar"],
+  [/(^|\.)hulu\.com$/i, "Hulu"],
+  [/(^|\.)(max|hbomax)\.com$/i, "Max"],
+  [/(^|\.)peacocktv\.com$/i, "Peacock"],
+  [/(^|\.)paramountplus\.com$/i, "Paramount+"],
+  [/^tv\.apple\.com$/i, "Apple TV+"],
+  [/(^|\.)chaupal\.com$/i, "Chaupal"],
+];
+
+// The name of the DRM-protected service this link belongs to, or null.
+function drmSiteName(url) {
+  try {
+    const u = new URL(url);
+    const hit = DRM_SITES.find(([re]) => re.test(u.hostname));
+    if (hit) return hit[1];
+    // Amazon's video store lives on the shopping domains.
+    if (/(^|\.)amazon\.[a-z.]+$/i.test(u.hostname) && /^\/(gp\/video|video|-\/[a-z]+\/gp\/video)\b/i.test(u.pathname)) {
+      return "Prime Video";
+    }
+  } catch {
+    // not a URL: nothing to say
+  }
+  return null;
+}
+
+function drmMessage(name) {
+  return `${name} protects its videos with DRM, which this app can't download (and doesn't try to get around). ` +
+    "Links from YouTube and many other open sites work.";
+}
+
+// A ready-to-show message when the link is on a DRM service, else null.
+function unsupportedSiteMessage(url) {
+  const name = drmSiteName(url);
+  return name ? drmMessage(name) : null;
+}
+
+module.exports = {
+  isPlaylistOnlyUrl,
+  PLAYLIST_MESSAGE,
+  INVALID_URL_MESSAGE,
+  normalizeMediaUrl,
+  isSafeFormat,
+  drmSiteName,
+  unsupportedSiteMessage,
+};

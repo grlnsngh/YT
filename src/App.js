@@ -93,6 +93,12 @@ function App() {
       .then((info) => info && setAppVersion(info.version))
       .catch(() => {});
   }, []);
+  // "Also save subtitles" choice, remembered between launches.
+  const [saveSubtitles, setSaveSubtitles] = useState(() => localStorage.getItem("saveSubtitles") === "1");
+  const toggleSubtitles = (on) => {
+    setSaveSubtitles(on);
+    localStorage.setItem("saveSubtitles", on ? "1" : "0");
+  };
   // "New version available" banner; dismissing hides that version for good.
   const [update, setUpdate] = useState(null);
   useEffect(() => {
@@ -243,7 +249,7 @@ function App() {
     setStatus("");
 
     try {
-      await electronService.downloadVideo(url, chosenFormat);
+      await electronService.downloadVideo(url, chosenFormat, { subtitles: saveSubtitles });
       // Progress updates will come via onDownloadProgress events
       // Completion will come via onDownloadComplete events
     } catch (error) {
@@ -509,6 +515,22 @@ function App() {
                     onFormatChange={setFormat}
                     isDownloading={isDownloading}
                   />
+                )}
+
+                {videoInfo && !isDownloading && selectedFormat && selectedFormat.kind === "video" && (
+                  <label className="option-row">
+                    <input
+                      type="checkbox"
+                      checked={saveSubtitles}
+                      onChange={(e) => toggleSubtitles(e.target.checked)}
+                    />
+                    <span className="option-box" aria-hidden="true">
+                      <Icon name="check" size={12} strokeWidth={3} />
+                    </span>
+                    <span className="option-text">
+                      Also save English subtitles <small>(.srt file, when the video has them)</small>
+                    </span>
+                  </label>
                 )}
 
                 {videoInfo && !isDownloading && (

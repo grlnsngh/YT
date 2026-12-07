@@ -2,7 +2,11 @@
   "name": "youtube-downloader-electron",
   "productName": "Video Downloader",
   "version": "1.1.0",
-  "description": "Free YouTube video downloader using Electron, React, and yt-dlp",
+  "description": "Free Windows app for downloading videos, playlists and audio. Built with Electron, React and yt-dlp.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/grlnsngh/YT.git"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -23,7 +27,7 @@
     "video",
     "audio"
   ],
-  "author": "GitHub",
+  "author": "Gurleen",
   "license": "MIT",
   "dependencies": {
     "react": "^18.2.0",
@@ -41,6 +45,7 @@
   "build": {
     "appId": "com.grlnsngh.videodownloader",
     "productName": "Video Downloader",
+    "copyright": "Copyright © 2026 Gurleen",
     "artifactName": "Video-Downloader-Setup-${version}.${ext}",
     "extraMetadata": {
       "main": "main.js"

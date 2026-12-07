@@ -21,7 +21,7 @@ const RULES = [
   [/\bDRM\b/,
     "This video is protected by DRM and can't be downloaded."],
   [/unsupported url|is not a valid url|no suitable extractor/i,
-    "This link isn't supported. Paste the link of a single video."],
+    "This website isn't supported. YouTube and many other sites work, but not every website. Paste the link of a single video."],
   [/ffmpeg.*(not found|not installed)|ffprobe.*(not found|not installed)|requires ffmpeg/i,
     "ffmpeg is missing, so video and audio couldn't be combined. Restart the app to set it up again."],
   [/no space left on device|errno 28|not enough space|disk is full/i,
@@ -32,6 +32,8 @@ const RULES = [
     "That quality isn't available for this video. Pick another format."],
   [/logged.in|login required|requires (authentication|login)|sign in/i,
     "This video needs you to be signed in, which this app can't do."],
+  [/HTTP Error (404|410)/i,
+    "That page wasn't found. Check the link and try again."],
   [/getaddrinfo|network is unreachable|connection (reset|refused|aborted)|timed out|timeout|name resolution|unable to download (webpage|api page|video data)/i,
     "Couldn't reach the website. Check your internet connection and try again."],
 ];

@@ -91,8 +91,9 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
   });
 
   // --- Single video ------------------------------------------------------
-  handle('download-video', async (event, url, format) => {
-    downloadVideo(url, format)
+  handle('download-video', async (event, url, format, options) => {
+    // Only the one known option is passed on, and only as a real boolean.
+    downloadVideo(url, format, { subtitles: !!options && options.subtitles === true })
       .then((result) => send('download-complete', result))
       .catch((error) => send('download-complete', { success: false, error: error.message, url }));
     return { success: true, message: 'Download started' };
@@ -172,9 +173,22 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
           name: `Audio Only - ${audioSizeStr}`,
           kind: 'audio',
           label: 'Audio only',
-          badge: null,
+          badge: 'Original',
           dimensions: null,
           size: audioSizeStr,
+        });
+        // MP3 plays everywhere. Converted from the original audio at top quality
+        // it comes out a little larger than the source (measured: about 1.1x).
+        const sourceBytes = bytesOfStream(bestAudio, info.duration);
+        const mp3Bytes = sourceBytes > 0 ? sourceBytes * 1.1 : null;
+        processedFormats.push({
+          id: 'mp3',
+          name: `MP3 audio - ${formatSizeString(mp3Bytes)}`,
+          kind: 'audio',
+          label: 'MP3',
+          badge: 'Plays anywhere',
+          dimensions: null,
+          size: formatSizeString(mp3Bytes),
         });
       }
 

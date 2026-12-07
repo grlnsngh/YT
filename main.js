@@ -105,7 +105,7 @@ const ytdlpCommandRef = { value: null };
 function helpersFactory() {
   return {
     getVideoInfo: (url) => downloadService.getVideoInfo(ytdlpCommand, url),
-    downloadVideo: (url, format) => downloadService.startSingleDownload(ytdlpCommand, url, format, mainWindow),
+    downloadVideo: (url, format, options) => downloadService.startSingleDownload(ytdlpCommand, url, format, mainWindow, options),
     cancelDownload: () => downloadService.cancelSingleDownload(),
     getLastDownload: () => downloadService.getLastDownloadedFile(),
     getPlaylistInfo: (url) => playlistService.getPlaylistInfo(ytdlpCommand, url),

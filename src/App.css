@@ -1655,3 +1655,48 @@ select:focus-visible,
   gap: 6px;
   flex-shrink: 0;
 }
+
+/* Small checkbox option under the quality cards */
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 14px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.option-row input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.option-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong, var(--text-3));
+  color: transparent;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.option-row input:checked + .option-box {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.option-row input:focus-visible + .option-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option-text small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}

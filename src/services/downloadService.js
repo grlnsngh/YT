@@ -13,6 +13,7 @@ const {
   INVALID_URL_MESSAGE,
   normalizeMediaUrl,
   isSafeFormat,
+  unsupportedSiteMessage,
 } = require("./url");
 const { friendlyError } = require("./errors");
 const { killProcessTree } = require("./process");
@@ -99,6 +100,28 @@ const FILE_LINES = [
   { re: /\[download\] (.+) has already been downloaded/, final: false },
 ];
 
+// yt-dlp options for the chosen format. "mp3" is our own word, not a yt-dlp
+// selector: take the best audio and convert it.
+function formatArgs(format) {
+  if (format === "mp3") {
+    return ["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0"];
+  }
+  return ["-f", format];
+}
+
+// English subtitles saved as .srt beside the video (manual ones when they
+// exist, otherwise YouTube's automatic captions). A failed subtitle fetch is
+// only a warning for yt-dlp, so it never fails the video itself.
+function subtitleArgs() {
+  return [
+    "--write-subs",
+    "--write-auto-subs",
+    "--sub-langs",
+    "en,en-US,en-GB",
+    ...(ffmpegLocation ? ["--convert-subs", "srt"] : []),
+  ];
+}
+
 // Download video using yt-dlp.
 // `opts` (all optional) lets other features reuse this, e.g. playlist downloads:
 //   outputTemplate  - full yt-dlp -o template (default: <download dir>/%(title)s.%(ext)s)
@@ -107,6 +130,8 @@ const FILE_LINES = [
 //   isCancelled()   - when true at exit, resolves { success:false, cancelled:true }
 //   onProgress(pct) - called with the download percentage (0-100)
 //   onProcessing()  - called when yt-dlp starts merging / converting
+//   subtitles       - also save English subtitles (.srt) next to the video
+// `format` may be the word "mp3": the audio is converted to an MP3 file.
 // Resolves { success, filePath?, error?, details?, cancelled?, url }.
 async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
   const progressChannel = opts.progressChannel || "download-progress";
@@ -128,6 +153,11 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       resolve({ success: false, error: PLAYLIST_MESSAGE, url });
       return;
     }
+    const blocked = unsupportedSiteMessage(safeUrl);
+    if (blocked) {
+      resolve({ success: false, error: blocked, url });
+      return;
+    }
     const downloadDir = getCurrentDownloadDir();
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
     const cmdArgs = [
@@ -138,9 +168,13 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       // or YouTube "Mix". Without this, yt-dlp would download the whole list.
       "--no-playlist",
       ...(ffmpegLocation ? ["--ffmpeg-location", ffmpegLocation] : []),
+      // Fetch a few pieces of a stream at once: helps sites that deliver video
+      // in many small fragments (YouTube's own files are already fast).
+      "-N",
+      "4",
       safeUrl,
-      "-f",
-      format,
+      ...formatArgs(format),
+      ...(opts.subtitles && format !== "mp3" ? subtitleArgs() : []),
       "-o",
       opts.outputTemplate || path.join(downloadDir, "%(title)s.%(ext)s"),
     ];
@@ -239,7 +273,7 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
 let singleJob = null; // { cancelled, proc }
 let lastDownloadedFile = null;
 
-async function startSingleDownload(ytdlpCommand, url, format, mainWindow) {
+async function startSingleDownload(ytdlpCommand, url, format, mainWindow, options = {}) {
   if (singleJob) return { success: false, error: "A download is already running.", url };
   const job = { cancelled: false, proc: null };
   singleJob = job;
@@ -247,6 +281,7 @@ async function startSingleDownload(ytdlpCommand, url, format, mainWindow) {
   let best = 0; // video and audio download as two passes; never let the bar go backwards
   try {
     const result = await downloadVideo(ytdlpCommand, url, format, mainWindow, {
+      subtitles: options.subtitles === true,
       onProcess: (proc) => (job.proc = proc),
       isCancelled: () => job.cancelled,
       onProgress: (pct) => {
@@ -294,6 +329,11 @@ async function getVideoInfo(ytdlpCommand, url) {
     }
     if (isPlaylistOnlyUrl(safeUrl)) {
       reject(new Error(PLAYLIST_MESSAGE));
+      return;
+    }
+    const blocked = unsupportedSiteMessage(safeUrl);
+    if (blocked) {
+      reject(new Error(blocked));
       return;
     }
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
