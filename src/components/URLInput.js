@@ -12,6 +12,8 @@ const URLInput = ({
   isGettingInfo,
   compact,
   queueOpen,
+  smartMode,
+  onToggleSmart,
 }) => {
   const hasText = url.trim().length > 0;
   return (
@@ -22,7 +24,13 @@ const URLInput = ({
         value={url}
         onChange={(e) => onUrlChange(e.target.value)}
         onKeyPress={onKeyPress}
-        placeholder={queueOpen ? "Paste more links to add them to the queue" : "Paste a video or playlist link"}
+        placeholder={
+          smartMode
+            ? "Paste a link to download it right away"
+            : queueOpen
+              ? "Paste more links to add them to the queue"
+              : "Paste a video or playlist link"
+        }
         className="url-input"
         disabled={isDownloading}
         spellCheck={false}
@@ -54,6 +62,21 @@ const URLInput = ({
       )}
       <button
         type="button"
+        className={`icon-button smart-toggle${smartMode ? ' active' : ''}`}
+        onClick={onToggleSmart}
+        disabled={isDownloading}
+        aria-pressed={!!smartMode}
+        aria-label="Smart mode"
+        title={
+          smartMode
+            ? "Smart mode is on: pasted links download right away. Click to turn off."
+            : "Smart mode: download pasted links right away, with no questions"
+        }
+      >
+        <Icon name="bolt" size={17} />
+      </button>
+      <button
+        type="button"
         onClick={onGetInfo}
         disabled={isDownloading || isGettingInfo || !hasText}
         className="info-button"
@@ -64,7 +87,7 @@ const URLInput = ({
             Fetching…
           </>
         ) : (
-          queueOpen ? 'Add' : 'Get info'
+          smartMode ? 'Download' : queueOpen ? 'Add' : 'Get info'
         )}
       </button>
     </div>

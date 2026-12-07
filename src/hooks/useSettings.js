@@ -4,6 +4,7 @@ import { electronService } from '../services/electronService';
 
 export const SETTING_DEFAULTS = {
   defaultQuality: 'best',
+  smartMode: false,
   saveSubtitles: false,
   subtitleLanguage: 'en',
   notifications: true,

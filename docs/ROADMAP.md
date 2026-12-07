@@ -22,7 +22,7 @@ Paste button and paste-anywhere, quality cards with sizes, MP3 (the one audio op
 
 ## Tier 1: biggest gain for the effort
 
-### 1. Settings page and defaults (M)
+### 1. Settings page and defaults (M) ✅ done in 1.3.0
 A gear icon opening a simple page. Sets the defaults used everywhere else:
 - Default quality (Best / 1080p / 720p / MP3 …), default container, default folder.
 - Subtitles on/off and **language** (today English only: `--sub-langs`).
@@ -31,7 +31,7 @@ A gear icon opening a simple page. Sets the defaults used everywhere else:
 
 *Why first:* nearly every later item needs somewhere to live. Store in the same place as the folder setting (`utils.js`).
 
-### 2. Smart mode (M)
+### 2. Smart mode (M) ✅ built (1.4.0)
 A toggle next to the link bar. When on, pasting a link **skips the picker**: it loads the info, picks your default quality and starts downloading (or adds to the queue). The picker remains available with one click.
 - Depends on item 1 (default quality) and the queue (already built).
 - This is the single feature that makes it feel like "paste, done".
@@ -118,8 +118,8 @@ Translations (start with strings extracted into one file), and shortcuts (Ctrl+V
 
 | Release | Contents |
 |---|---|
-| 1.3.0 | The queue (built, awaiting release) |
-| 1.4.0 | Settings page, default quality, **Smart mode**, output formats (items 1–3) |
+| 1.3.0 | The queue and the Settings page (released) |
+| 1.4.0 | **Smart mode** (built), output formats (items 2–3) |
 | 1.5.0 | In-app search, channels (items 4–5) |
 | 1.6.0 | Smarter queue, cookies for private videos (items 6–7) |
 | Later | Clip sections, tidy files, clipboard watcher, then the Tier 3 list |

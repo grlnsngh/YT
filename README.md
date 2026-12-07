@@ -27,6 +27,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 - **Download whole playlists**: pick the videos and a quality, and they're saved in order into a folder named after the playlist
 - **Queue several links**: paste a few links at once (or use **Add to queue**) and they download one after another at the quality you choose, so you can walk away
 - Cancel any download, and jump straight to the finished file with **Show in folder**
+- **Smart mode** (the bolt next to the link box): paste a link and it downloads right away at your default quality, with no questions
 - A **Settings** page (the gear in the title bar): default quality, subtitle language, light or dark theme, notifications, and the update check
 - Remembers your download folder, your settings and your history between launches
 - Plain-English error messages ("This video is private", "Your disk is full"), not raw logs
@@ -70,9 +71,20 @@ Click the gear in the title bar (or press **Ctrl+,**; **Esc** goes back). Change
 </p>
 
 - **Default quality**: the quality card picked for you when a video loads, and the starting quality for playlists and the queue. "Up to 1080p" picks the best card at or below 1080p.
+- **Smart mode**: paste a link and it downloads straight away at the default quality. See below.
 - **Subtitle language**: which language the optional `.srt` file is in (16 to choose from). **Save subtitles with videos** ticks the box by default; you can still change it per video.
 - **Theme**: System, Light or Dark.
 - **Notifications and updates**: turn off the "download finished" notification, or the check for a newer version (when off, the app doesn't contact GitHub at all).
+
+### Smart mode ("paste, done")
+
+Click the **bolt** next to the link box (or switch **Smart mode** on in Settings). From then on:
+
+- **Paste one video link** (Ctrl+V anywhere, or the **Paste** button): it loads and downloads at your **default quality**, with no picker. The progress card shows which quality it chose, and **Cancel** works as usual.
+- **Paste several links**: the queue opens and starts by itself.
+- A **playlist link** still opens the checklist, since you need to choose the videos.
+- Clicking an item in **Recent downloads** only loads it (so you can pick another quality); it doesn't download again.
+- Click the bolt again to go back to choosing a quality each time. The setting is remembered.
 
 ### Downloading a playlist
 

@@ -2,6 +2,7 @@
 // Handles yt-dlp, ffmpeg, and download logic for Electron main process
 
 const path = require("node:path");
+const os = require("node:os");
 const { spawn } = require("child_process");
 const { StringDecoder } = require("node:string_decoder");
 const fs = require("fs");
@@ -101,6 +102,42 @@ const FILE_LINES = [
   { re: /\[download\] (.+) has already been downloaded/, final: false },
 ];
 
+// Where yt-dlp writes. An MP3 is made by downloading the audio (often a .webm)
+// and converting it, then deleting the original. If a video with the same name
+// and extension is already saved in the folder, yt-dlp sees "already
+// downloaded", converts THAT one and deletes it (a real way to lose a saved
+// video). So MP3 jobs run in a private temporary folder, where no such file can
+// exist, and only the finished .mp3 is moved into the download folder.
+function outputArguments(format, template) {
+  if (format === "mp3") {
+    try {
+      const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "video-downloader-"));
+      return {
+        workDir,
+        finalDir: path.dirname(template),
+        outputArgs: ["-o", path.join(workDir, path.basename(template))],
+      };
+    } catch {
+      // no temporary folder available: fall back to the plain way
+    }
+  }
+  return { workDir: null, finalDir: null, outputArgs: ["-o", template] };
+}
+
+// Moves a finished file out of the working folder; returns its new path.
+function moveOutOfWorkDir(file, finalDir) {
+  const target = path.join(finalDir, path.basename(file));
+  fs.mkdirSync(finalDir, { recursive: true });
+  try {
+    fs.renameSync(file, target);
+  } catch {
+    // a different drive: copy, then remove the original
+    fs.copyFileSync(file, target);
+    fs.rmSync(file, { force: true });
+  }
+  return target;
+}
+
 // yt-dlp options for the chosen format. "mp3" is our own word, not a yt-dlp
 // selector: take the best audio and convert it.
 function formatArgs(format) {
@@ -162,6 +199,13 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
     }
     const downloadDir = getCurrentDownloadDir();
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
+    const { outputArgs, workDir, finalDir } = outputArguments(
+      format,
+      opts.outputTemplate || path.join(downloadDir, "%(title)s.%(ext)s")
+    );
+    const removeWorkDir = () => {
+      if (workDir) fs.rm(workDir, { recursive: true, force: true }, () => {});
+    };
     const cmdArgs = [
       ...baseArgs,
       "--encoding",
@@ -177,8 +221,7 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       safeUrl,
       ...formatArgs(format),
       ...(opts.subtitles && format !== "mp3" ? subtitleArgs() : []),
-      "-o",
-      opts.outputTemplate || path.join(downloadDir, "%(title)s.%(ext)s"),
+      ...outputArgs,
     ];
     let errorOutput = "";
     let lineBuffer = "";
@@ -249,15 +292,32 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
     ytdlp.stdout.on("data", handleProgressData);
     ytdlp.on("close", (code) => {
       scanLines("\n");
+      let finished = null;
+      let moveError = null;
+      if (code === 0 && !(opts.isCancelled && opts.isCancelled())) {
+        finished = filePath && fs.existsSync(filePath) ? filePath : null;
+        if (finished && workDir) {
+          try {
+            finished = moveOutOfWorkDir(finished, finalDir);
+          } catch (err) {
+            finished = null;
+            moveError = err.message;
+          }
+        }
+      }
+      removeWorkDir();
       if (opts.isCancelled && opts.isCancelled()) {
         resolve({ success: false, cancelled: true, url });
+      } else if (moveError) {
+        resolve({ success: false, error: "Couldn't save the file: " + moveError, url });
       } else if (code === 0) {
-        resolve({ success: true, filePath: filePath && fs.existsSync(filePath) ? filePath : null, url });
+        resolve({ success: true, filePath: finished, url });
       } else {
         resolve({ success: false, error: friendlyError(errorOutput), details: errorOutput, url });
       }
     });
     ytdlp.on("error", (err) => {
+      removeWorkDir();
       resolve({
         success: false,
         error: "Failed to start yt-dlp: " + err.message,
@@ -389,6 +449,7 @@ module.exports = {
   downloadVideo,
   startSingleDownload,
   subtitleArgs,
+  outputArguments,
   cancelSingleDownload,
   getLastDownloadedFile,
   getVideoInfo,

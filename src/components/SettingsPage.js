@@ -78,6 +78,15 @@ const SettingsPage = ({ settings, languages, update, downloadPath, onChooseFolde
         </select>
       </Row>
 
+      <Toggle
+        id="set-smart"
+        checked={settings.smartMode}
+        onChange={(on) => update('smartMode', on)}
+        hint="Paste a link and it downloads straight away at the default quality, with no questions. Also on the bolt button next to the link."
+      >
+        Smart mode
+      </Toggle>
+
       <Row
         label="Subtitle language"
         htmlFor="set-sub-lang"

@@ -9,7 +9,7 @@ import { usePlaylist } from "./hooks/usePlaylist";
 import { useQueue } from "./hooks/useQueue";
 import { useSettings } from "./hooks/useSettings";
 import { extractLinks, isOnlyLinks } from "./utils/links";
-import { presetForLabel, pickFormatForPreset } from "./utils/qualityOptions";
+import { QUALITY_OPTIONS, presetForLabel, pickFormatForPreset } from "./utils/qualityOptions";
 import { parsePlaylistLink, playlistUrlFromId } from "./utils/playlistLink";
 
 // Services
@@ -120,6 +120,9 @@ function App() {
   // "Also save subtitles": the tick here changes the saved default too.
   const saveSubtitles = settings.saveSubtitles;
   const toggleSubtitles = (on) => updateSetting("saveSubtitles", on);
+  const defaultQualityLabel = (
+    QUALITY_OPTIONS.find((o) => o.value === settings.defaultQuality) || { label: "Best available" }
+  ).label;
   const subtitleLanguageName = (
     languages.find((l) => l.code === settings.subtitleLanguage) || { name: "English" }
   ).name;
@@ -166,6 +169,12 @@ function App() {
   // itself is made exactly once (re-subscribing on every render was wasteful
   // and kept resetting the status line).
   const handlersRef = useRef({});
+  // Smart mode: set while a link's details load, so the card chosen for the
+  // default quality can be downloaded without showing the picker.
+  const smartPendingRef = useRef(false);
+  const smartFormatRef = useRef(null);
+  // Smart mode with several links: start the queue once the links are in it.
+  const autoStartQueueRef = useRef(false);
   handlersRef.current = {
     progress: (progressData) => {
       // If status contains 'processing', 'merging', or 'ffmpeg', set post-processing state
@@ -219,6 +228,8 @@ function App() {
       // Pre-select the card that matches the default quality from Settings
       const chosen = pickFormatForPreset(formats, settings.defaultQuality);
       if (chosen) setFormat(chosen);
+      // Smart mode is waiting to start: remember the card it should use
+      if (smartPendingRef.current) smartFormatRef.current = chosen;
     },
   };
 
@@ -257,26 +268,30 @@ function App() {
     if (!ok) flashToast("Couldn't open the file. It may have been moved or deleted.");
   };
 
-  const handleDownload = async () => {
+  const handleDownload = () => {
     if (!url.trim()) {
       setStatus("Paste a video link first.");
       return;
     }
-    setLastResult(null);
-
     // If no format is selected or availableFormats is empty, use 'bestvideo+bestaudio/best' for highest quality
     let chosenFormat = format;
     if (!chosenFormat || !availableFormats.length) {
       chosenFormat = "bestvideo+bestaudio/best";
       setFormat("bestvideo+bestaudio/best");
     }
+    return startDownload(url, chosenFormat);
+  };
 
+  // Starts downloading one video. Progress and the end of the download arrive
+  // as events from the main process.
+  const startDownload = async (link, chosenFormat) => {
+    setLastResult(null);
     setIsDownloading(true);
     resetDownloadState();
     setStatus("");
 
     try {
-      await electronService.downloadVideo(url, chosenFormat, { subtitles: saveSubtitles });
+      await electronService.downloadVideo(link, chosenFormat, { subtitles: saveSubtitles });
       // Progress updates will come via onDownloadProgress events
       // Completion will come via onDownloadComplete events
     } catch (error) {
@@ -287,7 +302,9 @@ function App() {
 
   // Puts links (strings, or { url, title, thumbnail } objects) into the queue
   // and swaps the single-video view for the queue panel.
-  const addLinksToQueue = (entries) => {
+  // With Smart mode on (and `smart` not false) the queue starts by itself.
+  const addLinksToQueue = (entries, { smart = true } = {}) => {
+    if (settings.smartMode && smart) autoStartQueueRef.current = true;
     playlist.close();
     clearVideoInfo();
     setAvailableFormats([]);
@@ -309,22 +326,32 @@ function App() {
   const handleAddToQueue = () => {
     if (!videoInfo || !url.trim()) return;
     if (!queue.isOpen) queue.setQuality(presetForLabel(selectedFormat && selectedFormat.label));
-    addLinksToQueue([{ url: url.trim(), title: videoInfo.title, thumbnail: videoInfo.thumbnail }]);
+    addLinksToQueue([{ url: url.trim(), title: videoInfo.title, thumbnail: videoInfo.thumbnail }], { smart: false });
   };
+
+  // Smart mode: once the links are in the queue, start it.
+  useEffect(() => {
+    if (!autoStartQueueRef.current || queue.items.length === 0) return;
+    autoStartQueueRef.current = false;
+    if (!queue.isDownloading) queue.start({ subtitles: saveSubtitles });
+  }, [queue.items]);
 
   // `linkOverride` lets a pasted or re-opened link load without waiting for the
   // link box to update; the click handlers pass an event there, which is ignored.
-  const handleGetInfo = async (linkOverride) => {
+  // With Smart mode on, a single video downloads as soon as its details are
+  // loaded; `{ smart: false }` loads it and shows the picker instead.
+  const handleGetInfo = async (linkOverride, opts) => {
     const target = typeof linkOverride === "string" ? linkOverride : url;
     if (!target.trim()) {
       setStatus("Paste a video link first.");
       return;
     }
+    const smart = settings.smartMode && !(opts && opts.smart === false);
 
     // Several links at once, or any link while the queue is open: queue them.
     const found = extractLinks(target);
     if (isOnlyLinks(target) && (found.length > 1 || queue.isOpen)) {
-      addLinksToQueue(found);
+      addLinksToQueue(found, { smart });
       return;
     }
 
@@ -345,6 +372,8 @@ function App() {
     setIsGettingInfo(true);
     setStatus("");
     clearVideoInfo(); // Clear previous video info
+    smartFormatRef.current = null;
+    smartPendingRef.current = smart;
 
     try {
       const result = await electronService.getVideoInfo(target);
@@ -353,7 +382,9 @@ function App() {
         setStatus("");
         // The link was a video inside a playlist: offer the whole playlist too.
         if (link && !link.isMix) setOfferedPlaylistUrl(playlistUrlFromId(link.listId));
-        // Formats will be set via the onFormatsReceived event listener
+        // Formats will be set via the onFormatsReceived event listener, which
+        // arrives before this result. In Smart mode the picker is skipped.
+        if (smart && smartFormatRef.current) startDownload(target, smartFormatRef.current);
       } else {
         setStatus(`Error getting video info: ${result.error}`);
         setAvailableFormats([]); // Clear formats on error
@@ -364,6 +395,7 @@ function App() {
       setAvailableFormats([]); // Clear formats on error
       setVideoInfo(null);
     } finally {
+      smartPendingRef.current = false;
       setIsGettingInfo(false);
     }
   };
@@ -397,7 +429,8 @@ function App() {
     if (busy || isGettingInfo) return;
     setUrl(link);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    handleGetInfo(link);
+    // Reopening from history only loads the link: it was already downloaded.
+    handleGetInfo(link, { smart: false });
   };
 
   const handleKeyPress = (e) => {
@@ -436,6 +469,8 @@ function App() {
         return;
       }
       setUrl(text);
+      // Smart mode: a single link goes straight in, no second click needed.
+      if (settings.smartMode && extractLinks(text).length === 1 && isOnlyLinks(text)) handleGetInfo(text);
     } catch (error) {
       setStatus(`Error: ${error.message}`);
     }
@@ -583,7 +618,22 @@ function App() {
               isGettingInfo={isLoadingLink}
               compact={hasContent}
               queueOpen={queue.isOpen}
+              smartMode={settings.smartMode}
+              onToggleSmart={() => updateSetting("smartMode", !settings.smartMode)}
             />
+
+            {settings.smartMode && !hasContent && (
+              <p className="smart-hint">
+                <Icon name="bolt" size={14} />
+                <span>
+                  Smart mode is on: pasted links download right away at{" "}
+                  <strong>{defaultQualityLabel}</strong>.{" "}
+                  <button type="button" className="link-button" onClick={() => setView("settings")}>
+                    Change
+                  </button>
+                </span>
+              </p>
+            )}
 
             <StatusMessage
               // The playlist panel shows its own progress and summary, so only

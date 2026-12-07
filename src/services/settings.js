@@ -22,6 +22,7 @@ const THEMES = ['system', 'light', 'dark'];
 // name -> { default, valid(value) }
 const SCHEMA = {
   defaultQuality: { default: 'best', valid: (v) => QUALITIES.includes(v) },
+  smartMode: { default: false, valid: (v) => typeof v === 'boolean' },
   saveSubtitles: { default: false, valid: (v) => typeof v === 'boolean' },
   subtitleLanguage: { default: 'en', valid: (v) => SUBTITLE_LANGUAGES.some(([code]) => code === v) },
   notifications: { default: true, valid: (v) => typeof v === 'boolean' },

@@ -23,7 +23,7 @@ test('settings start at sensible defaults', () => {
   try {
     const { settings } = app.load();
     assert.deepEqual(settings.getAll(), {
-      defaultQuality: 'best', saveSubtitles: false, subtitleLanguage: 'en',
+      defaultQuality: 'best', smartMode: false, saveSubtitles: false, subtitleLanguage: 'en',
       notifications: true, checkForUpdates: true, theme: 'system',
     });
   } finally { app.done(); }
@@ -58,7 +58,7 @@ test('unknown settings and bad values are refused and change nothing', () => {
       const r = settings.set(key, value);
       assert.equal(r.success, false, `${key}=${JSON.stringify(value)}`);
     }
-    assert.deepEqual(settings.getAll(), { defaultQuality: 'best', saveSubtitles: false, subtitleLanguage: 'en', notifications: true, checkForUpdates: true, theme: 'system' });
+    assert.deepEqual(settings.getAll(), { defaultQuality: 'best', smartMode: false, saveSubtitles: false, subtitleLanguage: 'en', notifications: true, checkForUpdates: true, theme: 'system' });
   } finally { app.done(); }
 });
 
@@ -130,4 +130,18 @@ test('the default quality picks the right card for a video', () => {
   assert.equal(pickFormatForPreset([{ id: 'mp3', label: 'MP3', kind: 'audio' }], '720'), 'mp3'); // audio-only source
   assert.equal(pickFormatForPreset([], 'best'), null);
   assert.equal(presetForLabel('720p'), '720');
+});
+
+test('Smart mode is a yes/no setting that is kept across restarts', () => {
+  const app = freshApp();
+  try {
+    let { settings } = app.load();
+    assert.equal(settings.get('smartMode'), false);
+    for (const bad of ['yes', 1, null, 'true']) {
+      assert.equal(settings.set('smartMode', bad).success, false, String(bad));
+    }
+    assert.equal(settings.set('smartMode', true).success, true);
+    ({ settings } = app.load());
+    assert.equal(settings.get('smartMode'), true);
+  } finally { app.done(); }
 });

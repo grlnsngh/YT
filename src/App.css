@@ -1942,3 +1942,39 @@ select:focus-visible,
   line-height: 1.45;
   color: var(--text-2);
 }
+
+/* Smart mode: the bolt in the link bar, and the line explaining it */
+.smart-toggle.active {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.smart-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 4px 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.smart-hint svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.smart-hint strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.link-button {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
