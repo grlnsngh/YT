@@ -117,6 +117,14 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
     return false;
   });
 
+  // Opens the file the app last downloaded in the user's default player
+  // (never a path from the UI).
+  handle('open-last-download', async () => {
+    const file = getLastDownload();
+    if (!file || !fs.existsSync(file)) return false;
+    return (await shell.openPath(file)) === '';
+  });
+
   handle('get-video-info', async (event, url) => {
     try {
       const info = await getVideoInfo(url);

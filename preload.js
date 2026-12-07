@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadVideo: (url, format, options) => ipcRenderer.invoke('download-video', url, format, options),
   cancelDownload: () => ipcRenderer.invoke('cancel-download'),
   showLastDownload: () => ipcRenderer.invoke('show-last-download'),
+  openLastDownload: () => ipcRenderer.invoke('open-last-download'),
   onDownloadProgress: on('download-progress'),
   onDownloadComplete: on('download-complete'),
   onFormatsReceived: on('formats-received'),

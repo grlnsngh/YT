@@ -229,6 +229,10 @@ function App() {
   const handleCancel = () => electronService.cancelDownload();
 
   const handleShowDownload = () => electronService.showLastDownload();
+  const handlePlayDownload = async () => {
+    const ok = await electronService.openLastDownload();
+    if (!ok) flashToast("Couldn't open the file. It may have been moved or deleted.");
+  };
 
   const handleDownload = async () => {
     if (!url.trim()) {
@@ -258,13 +262,16 @@ function App() {
     }
   };
 
-  const handleGetInfo = async () => {
-    if (!url.trim()) {
+  // `linkOverride` lets a pasted or re-opened link load without waiting for the
+  // link box to update; the click handlers pass an event there, which is ignored.
+  const handleGetInfo = async (linkOverride) => {
+    const target = typeof linkOverride === "string" ? linkOverride : url;
+    if (!target.trim()) {
       setStatus("Paste a video link first.");
       return;
     }
 
-    const link = parsePlaylistLink(url);
+    const link = parsePlaylistLink(target);
     setOfferedPlaylistUrl(null);
     setLastResult(null);
     playlist.close();
@@ -273,7 +280,7 @@ function App() {
     if (link && !link.hasVideo) {
       clearVideoInfo();
       setStatus("");
-      const loaded = await playlist.load(url);
+      const loaded = await playlist.load(target);
       setStatus(loaded.success ? "" : `Error getting playlist: ${loaded.error}`);
       return;
     }
@@ -283,7 +290,7 @@ function App() {
     clearVideoInfo(); // Clear previous video info
 
     try {
-      const result = await electronService.getVideoInfo(url);
+      const result = await electronService.getVideoInfo(target);
       if (result.success) {
         setVideoInfo(result); // Store all video info
         setStatus("");
@@ -328,6 +335,14 @@ function App() {
     }
   };
 
+  // Clicking a history row loads that link again, ready to download.
+  const handleOpenFromHistory = (link) => {
+    if (busy || isGettingInfo) return;
+    setUrl(link);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    handleGetInfo(link);
+  };
+
   const handleKeyPress = (e) => {
     if (e.key === "Enter" && !busy && !isGettingInfo && url.trim()) {
       handleGetInfo();
@@ -364,6 +379,29 @@ function App() {
       setStatus(`Error: ${error.message}`);
     }
   };
+
+  // Ctrl+V anywhere on the page (or in the link box) with a web link on the
+  // clipboard loads it straight away. Other text boxes are left alone.
+  const latest = useRef({});
+  latest.current = { busy, isGettingInfo, handleGetInfo };
+  useEffect(() => {
+    const onPaste = (e) => {
+      const el = e.target;
+      const inOtherField =
+        el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) &&
+        !(el.classList && el.classList.contains("url-input"));
+      if (inOtherField) return;
+      const text = ((e.clipboardData && e.clipboardData.getData("text")) || "").trim();
+      if (!/^https?:\/\/\S+$/i.test(text) || text.length > 2048) return;
+      const { busy: isBusy, isGettingInfo: isLoading, handleGetInfo: load } = latest.current;
+      if (isBusy || isLoading) return;
+      e.preventDefault();
+      setUrl(text);
+      load(text);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
 
   // The size the Download button promises, from the selected quality
   const selectedFormat = availableFormats.find((f) => f.id === format);
@@ -493,7 +531,7 @@ function App() {
             {!playlist.info && !isLoadingLink && (
               <>
                 {lastResult && !videoInfo && (
-                  <DownloadResult result={lastResult} onShow={handleShowDownload} />
+                  <DownloadResult result={lastResult} onShow={handleShowDownload} onPlay={handlePlayDownload} />
                 )}
 
                 <VideoInfoCard videoInfo={videoInfo} />
@@ -569,6 +607,7 @@ function App() {
               downloadHistory={downloadHistory}
               onClearHistory={handleClearHistory}
               onCopyUrl={handleCopyUrl}
+              onOpen={handleOpenFromHistory}
             />
           </>
         )}

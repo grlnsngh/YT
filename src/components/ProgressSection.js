@@ -61,7 +61,7 @@ const ProgressSection = ({
               : "—"
           }
         />
-        <button type="button" className="info-button ghost" onClick={onCancel}>
+        <button type="button" className="info-button cancel-btn" onClick={onCancel}>
           Cancel
         </button>
       </div>

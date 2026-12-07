@@ -25,6 +25,11 @@ class ElectronService {
     return await this.api.cancelDownload();
   }
 
+  async openLastDownload() {
+    if (!this.isAvailable()) return false;
+    return await this.api.openLastDownload();
+  }
+
   async showLastDownload() {
     if (!this.isAvailable()) return false;
     return await this.api.showLastDownload();

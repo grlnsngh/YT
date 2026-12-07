@@ -174,7 +174,7 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
               <span className="stat-label">Time left</span>
               <span className="stat-value">{current.eta || '—'}</span>
             </div>
-            <button type="button" className="info-button ghost" onClick={cancel}>Cancel</button>
+            <button type="button" className="info-button cancel-btn" onClick={cancel}>Cancel</button>
           </div>
         </div>
       ) : (

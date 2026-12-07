@@ -13,7 +13,8 @@ const hostOf = (url) => {
 const DownloadHistory = ({
   downloadHistory,
   onClearHistory,
-  onCopyUrl
+  onCopyUrl,
+  onOpen
 }) => {
   if (downloadHistory.length === 0) return null;
 
@@ -31,6 +32,13 @@ const DownloadHistory = ({
       <ul className="history-list">
         {items.map((item) => (
           <li key={`${item.url}-${item.timestamp}`} className="history-item">
+            <button
+              type="button"
+              className="history-open"
+              onClick={() => onOpen && onOpen(item.url)}
+              title="Load this link again"
+              aria-label={`Load ${item.title || 'this download'} again`}
+            >
             <div className="history-thumb" aria-hidden="true">
               {item.thumbnail ? (
                 <img
@@ -51,6 +59,7 @@ const DownloadHistory = ({
                 {hostOf(item.url) && <span className="history-url">{hostOf(item.url)}</span>}
               </div>
             </div>
+            </button>
             <button
               type="button"
               onClick={() => onCopyUrl(item.url)}
