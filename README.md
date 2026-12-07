@@ -7,7 +7,7 @@ A free, open-source desktop app for downloading YouTube videos and audio, built 
 Run the installer, open the app, paste a link. No Node.js, Python or command line needed. The app sets itself up on first launch.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="The first screen: paste a link, with Up to 4K, Whole playlists, Audio only and Private highlighted" width="720">
+  <img src="docs/screenshots/home.png" alt="The first screen: paste a link, with Up to 4K, Whole playlists, MP3 audio and Private highlighted" width="720">
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 ## 🚀 Features
 
 - Download videos in the quality you choose, up to 4K, picked from clear quality cards that show each size before you download
-- Save just the sound as **MP3** (plays everywhere) or in its original audio format, and optionally save English **subtitles** (`.srt`) next to the video
+- Save just the sound as **MP3** (plays everywhere), and optionally save English **subtitles** (`.srt`) next to the video
 - A clean interface that follows your Windows light or dark setting, with a one-click **Paste** button
 - Real-time progress with speed and time remaining, also on the taskbar button
 - A Windows notification when a download finishes while you're in another window, and the PC won't go to sleep mid-download
@@ -55,7 +55,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 1. **Open the app** (the first time, wait for setup to finish)
 2. **Paste a video link** (press Enter or click **Get info**)
 3. See the title, thumbnail and the available qualities with their sizes
-4. **Pick a quality** card, or choose _Audio only_ / _MP3_. For videos you can tick **Also save English subtitles**
+4. **Pick a quality** card, or choose _MP3_ for audio only. For videos you can tick **Also save English subtitles**
 5. **Click "Download"**. Click **Cancel** to stop it. When it finishes, **Show in folder** reveals the file
 6. Files are saved to `Downloads\YT-Downloads` unless you choose another folder with **Change**; the app remembers your choice
 
@@ -63,7 +63,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 
 1. Paste a playlist link (`youtube.com/playlist?list=…`) and click **Get info**. If you paste a video that belongs to a playlist, click **View playlist** on the notice that appears.
 2. Every available video is ticked. Untick the ones you don't want, or use **Select all** / **None**.
-3. Pick a **Quality**. "Up to 1080p" means the best stream at or below 1080p, since not every video offers every resolution. **Audio only** is also available.
+3. Pick a **Quality**. "Up to 1080p" means the best stream at or below 1080p, since not every video offers every resolution. **MP3 (audio only)** is also available.
 4. Click **Download N videos**. They download one at a time, with overall progress and a status next to each video. **Cancel** stops the current download and skips the rest.
 
 Files go into a folder named after the playlist, numbered by their position in the playlist (`01 - …`, `03 - …`), so they sort in order even if you only picked some. A video that is private, deleted or fails is skipped and listed in the summary at the end; running the same download again skips files you already have, so it's safe to retry. **Open folder** appears when it's done.

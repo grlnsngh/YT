@@ -10,8 +10,7 @@ const QUALITY_OPTIONS = [
   { value: '720', label: 'Up to 720p' },
   { value: '480', label: 'Up to 480p' },
   { value: '360', label: 'Up to 360p' },
-  { value: 'audio', label: 'Audio only' },
-  { value: 'mp3', label: 'MP3 audio' },
+  { value: 'mp3', label: 'MP3 (audio only)' },
 ];
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

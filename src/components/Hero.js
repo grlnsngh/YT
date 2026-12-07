@@ -12,7 +12,7 @@ export const HeroHeading = () => (
 const FEATURES = [
   { icon: 'film', title: 'Up to 4K', text: 'Pick the exact quality' },
   { icon: 'list', title: 'Whole playlists', text: 'Choose which videos to save' },
-  { icon: 'music', title: 'Audio only', text: 'Keep just the sound' },
+  { icon: 'music', title: 'MP3 audio', text: 'Keep just the sound' },
   { icon: 'shield', title: 'Private', text: 'No account, no tracking' },
 ];
 

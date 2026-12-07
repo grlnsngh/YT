@@ -11,6 +11,7 @@ const { checkForUpdate } = require('./updateCheck');
 const { setCustomDownloadPath, describeDownloadDir, getCurrentDownloadDir } = require('./utils');
 const {
   getSizeForFormat,
+  getSizeForFormatSingle,
   groupVideoQualities,
   qualityName,
   qualityParts,
@@ -172,29 +173,22 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
 
       const bestAudio = pickBestAudio(info.formats);
       if (bestAudio) {
-        let audioSizeStr = formatSizeString(bytesOfStream(bestAudio, info.duration));
-        if (audioSizeStr === 'unknown size') {
-          audioSizeStr = await getSizeForFormat(ytdlpCommandRef.value, 'bestaudio', url);
+        // Audio is offered as MP3 only (it plays everywhere). Converted from the
+        // original audio at top quality it comes out a little larger than the
+        // source (measured: about 1.1x).
+        let sourceBytes = bytesOfStream(bestAudio, info.duration);
+        if (!(sourceBytes > 0)) {
+          // size not in the metadata: ask yt-dlp for the audio stream's size
+          const probed = await getSizeForFormatSingle(ytdlpCommandRef.value, 'bestaudio', url);
+          if (probed > 0) sourceBytes = probed;
         }
-        processedFormats.push({
-          id: 'bestaudio',
-          name: `Audio Only - ${audioSizeStr}`,
-          kind: 'audio',
-          label: 'Audio only',
-          badge: 'Original',
-          dimensions: null,
-          size: audioSizeStr,
-        });
-        // MP3 plays everywhere. Converted from the original audio at top quality
-        // it comes out a little larger than the source (measured: about 1.1x).
-        const sourceBytes = bytesOfStream(bestAudio, info.duration);
         const mp3Bytes = sourceBytes > 0 ? sourceBytes * 1.1 : null;
         processedFormats.push({
           id: 'mp3',
           name: `MP3 audio - ${formatSizeString(mp3Bytes)}`,
           kind: 'audio',
           label: 'MP3',
-          badge: 'Plays anywhere',
+          badge: 'Audio only',
           dimensions: null,
           size: formatSizeString(mp3Bytes),
         });

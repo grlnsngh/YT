@@ -31,7 +31,6 @@ test('unsupported websites get a plain explanation', () => {
 test('mp3 is a valid format word and an MP3 playlist preset exists', () => {
   assert.equal(isSafeFormat('mp3'), true);
   assert.equal(qualityToFormat('mp3'), 'mp3');
-  assert.equal(qualityToFormat('audio'), 'bestaudio');
 });
 
 test('a missing page is reported as such, not as a network problem', () => {

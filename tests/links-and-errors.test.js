@@ -80,7 +80,7 @@ test('sanitizeFolderName is safe on Windows', () => {
 });
 
 test('qualityToFormat only produces known selectors', () => {
-  assert.equal(qualityToFormat('audio'), 'bestaudio');
+  assert.equal(qualityToFormat('mp3'), 'mp3');
   assert.equal(qualityToFormat('720'), 'bestvideo[height<=720]+bestaudio/best[height<=720]');
   assert.equal(qualityToFormat('best'), 'bestvideo+bestaudio/best');
   assert.equal(qualityToFormat('1; rm -rf'), 'bestvideo+bestaudio/best'); // unknown input falls back
