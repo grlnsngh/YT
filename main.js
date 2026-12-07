@@ -9,6 +9,7 @@ const config = require("./src/config.json");
 const { getCurrentDownloadDir, setCustomDownloadPath } = require("./src/services/utils.js");
 const { registerIpcHandlers } = require("./src/services/ipcHandlers.js");
 const downloadService = require("./src/services/downloadService.js");
+const playlistService = require("./src/services/playlistService.js");
 const { createSetupController } = require("./src/services/setupController.js");
 
 let mainWindow = null;
@@ -72,6 +73,10 @@ function helpersFactory() {
   return {
     downloadVideo: (url, format) => downloadService.downloadVideo(ytdlpCommand, url, format, mainWindow),
     getVideoInfo: (url) => downloadService.getVideoInfo(ytdlpCommand, url),
+    getPlaylistInfo: (url) => playlistService.getPlaylistInfo(ytdlpCommand, url),
+    downloadPlaylist: (payload) => playlistService.downloadPlaylist(ytdlpCommand, payload, mainWindow),
+    cancelPlaylist: () => playlistService.cancelPlaylist(),
+    getPlaylistFolder: () => playlistService.getLastFolder(),
   };
 }
 

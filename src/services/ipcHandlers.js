@@ -8,7 +8,43 @@ const { getCurrentDownloadDir, setCustomDownloadPath } = require('./utils');
 
 function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
   // Destructure helpers for downloadVideo, getVideoInfo, etc.
-  const { downloadVideo, getVideoInfo } = helpers;
+  const { downloadVideo, getVideoInfo, getPlaylistInfo, downloadPlaylist, cancelPlaylist, getPlaylistFolder } = helpers;
+
+  // --- Playlists ---------------------------------------------------------
+  ipcMain.handle('get-playlist-info', async (event, url) => {
+    try {
+      return { success: true, ...(await getPlaylistInfo(url)) };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Runs in the background; progress and the final summary arrive as events.
+  ipcMain.handle('download-playlist', async (event, payload) => {
+    downloadPlaylist(payload).catch((error) => {
+      mainWindow.webContents.send('playlist-complete', {
+        success: false,
+        cancelled: false,
+        downloaded: 0,
+        failed: [],
+        total: 0,
+        error: error.message,
+      });
+    });
+    return { success: true, message: 'Playlist download started' };
+  });
+
+  ipcMain.handle('cancel-playlist', async () => cancelPlaylist());
+
+  // Opens only the folder the app itself created, never a path from the UI.
+  ipcMain.handle('open-playlist-folder', async () => {
+    const folder = getPlaylistFolder();
+    if (folder && fs.existsSync(folder)) {
+      await shell.openPath(folder);
+      return true;
+    }
+    return false;
+  });
 
   ipcMain.handle('download-video', async (event, url, format) => {
     downloadVideo(url, format)

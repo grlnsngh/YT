@@ -47,6 +47,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('formats-received', (event, formats) => callback(formats))
   },
 
+  // Playlists
+  getPlaylistInfo: (url) => ipcRenderer.invoke('get-playlist-info', url),
+  downloadPlaylist: (payload) => ipcRenderer.invoke('download-playlist', payload),
+  cancelPlaylist: () => ipcRenderer.invoke('cancel-playlist'),
+  openPlaylistFolder: () => ipcRenderer.invoke('open-playlist-folder'),
+  onPlaylistProgress: (callback) => {
+    ipcRenderer.on('playlist-progress', (event, data) => callback(data))
+  },
+  onPlaylistItemProgress: (callback) => {
+    ipcRenderer.on('playlist-item-progress', (event, data) => callback(data))
+  },
+  onPlaylistComplete: (callback) => {
+    ipcRenderer.on('playlist-complete', (event, data) => callback(data))
+  },
+
   // First-launch setup (downloading yt-dlp / ffmpeg)
   getSetupState: () => ipcRenderer.invoke('get-setup-state'),
   retrySetup: () => ipcRenderer.invoke('retry-setup'),

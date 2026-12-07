@@ -91,8 +91,14 @@ async function checkFFmpeg(managedDir, devDir) {
   });
 }
 
-// Download video using yt-dlp
-async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
+// Download video using yt-dlp.
+// `opts` (all optional) lets other features reuse this, e.g. playlist downloads:
+//   outputTemplate  - full yt-dlp -o template (default: <download dir>/%(title)s.%(ext)s)
+//   progressChannel - IPC channel for progress events (default "download-progress")
+//   onProcess(proc) - receives the child process so the caller can cancel it
+//   isCancelled()   - when true at exit, resolves { success:false, cancelled:true }
+async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
+  const progressChannel = opts.progressChannel || "download-progress";
   return new Promise((resolve, reject) => {
     if (!ytdlpCommand) {
       resolve({ success: false, error: "yt-dlp command not set", url });
@@ -116,10 +122,11 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
       "-f",
       format,
       "-o",
-      path.join(downloadDir, "%(title)s.%(ext)s"),
+      opts.outputTemplate || path.join(downloadDir, "%(title)s.%(ext)s"),
     ];
     let errorOutput = "";
     const ytdlp = spawn(mainCmd, cmdArgs, { windowsHide: true });
+    if (opts.onProcess) opts.onProcess(ytdlp);
     function handleProgressData(data) {
       const text = data.toString();
       errorOutput += text;
@@ -146,7 +153,7 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
         const speed = match[3] || null;
         const eta = match[4] || null;
         let status = text.replace(/^\[download\]/, "").trim();
-        mainWindow.webContents.send("download-progress", {
+        mainWindow.webContents.send(progressChannel, {
           progress: percent,
           downloaded,
           total,
@@ -162,13 +169,15 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
           progress = parseFloat(percentMatch[1]);
         }
         let status = text.replace(/^\[download\]/, "").trim();
-        mainWindow.webContents.send("download-progress", progress !== undefined ? { progress, status } : { status });
+        mainWindow.webContents.send(progressChannel, progress !== undefined ? { progress, status } : { status });
       }
     }
     ytdlp.stderr.on("data", handleProgressData);
     ytdlp.stdout.on("data", handleProgressData);
     ytdlp.on("close", (code) => {
-      if (code === 0) {
+      if (opts.isCancelled && opts.isCancelled()) {
+        resolve({ success: false, cancelled: true, url });
+      } else if (code === 0) {
         resolve({ success: true, url });
       } else {
         resolve({ success: false, error: errorOutput || "yt-dlp failed", url });

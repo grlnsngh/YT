@@ -33,6 +33,16 @@ export const formatETA = (seconds) => {
   }
 };
 
+// 75 -> "1:15", 3725 -> "1:02:05"
+export const formatDuration = (totalSeconds) => {
+  if (!totalSeconds || totalSeconds < 0) return '';
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = Math.floor(totalSeconds % 60);
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+};
+
 export const formatDate = (dateString) => {
   if (!dateString) return '';
   return new Date(

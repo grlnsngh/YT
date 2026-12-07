@@ -5,6 +5,8 @@ import "./App.css";
 // Custom hooks
 import { useDownloader } from "./hooks/useDownloader";
 import { useDownloadHistory } from "./hooks/useDownloadHistory";
+import { usePlaylist } from "./hooks/usePlaylist";
+import { parsePlaylistLink, playlistUrlFromId } from "./utils/playlistLink";
 
 // Services
 import { electronService } from "./services/electronService";
@@ -18,6 +20,7 @@ import ProgressSection from "./components/ProgressSection";
 import StatusMessage from "./components/StatusMessage";
 import DownloadHistory from "./components/DownloadHistory";
 import SetupScreen from "./components/SetupScreen";
+import PlaylistPanel from "./components/PlaylistPanel";
 
 function App() {
   const {
@@ -58,6 +61,25 @@ function App() {
 
   // Track post-processing state robustly
   const [isPostProcessing, setIsPostProcessing] = useState(false);
+
+  // "Download a whole playlist" mode
+  const playlist = usePlaylist({
+    onFinished: (summary, info) => {
+      if (summary.downloaded > 0 && info) {
+        addToHistory({
+          url: info.url,
+          title: `${info.title} (playlist, ${summary.downloaded} ${
+            summary.downloaded === 1 ? "video" : "videos"
+          })`,
+        });
+      }
+      setStatus(""); // the playlist panel shows its own summary
+    },
+  });
+  // When a single video's link also carries a playlist, we offer to open it.
+  const [offeredPlaylistUrl, setOfferedPlaylistUrl] = useState(null);
+  // Anything that should lock the URL box and folder picker.
+  const busy = isDownloading || playlist.isDownloading || playlist.isLoading;
 
   // First-launch setup (downloading yt-dlp / ffmpeg). `null` = not known yet.
   const [setup, setSetup] = useState(null);
@@ -202,6 +224,19 @@ function App() {
       return;
     }
 
+    const link = parsePlaylistLink(url);
+    setOfferedPlaylistUrl(null);
+    playlist.close();
+
+    // A playlist-only link (youtube.com/playlist?list=...) opens playlist mode.
+    if (link && !link.hasVideo) {
+      clearVideoInfo();
+      setStatus("Loading playlist...");
+      const loaded = await playlist.load(url);
+      setStatus(loaded.success ? "" : `Error getting playlist: ${loaded.error}`);
+      return;
+    }
+
     setIsGettingInfo(true);
     setStatus("Getting video information...");
     clearVideoInfo(); // Clear previous video info
@@ -211,6 +246,8 @@ function App() {
       if (result.success) {
         setVideoInfo(result); // Store all video info
         setStatus("Video details loaded.");
+        // The link was a video inside a playlist: offer the whole playlist too.
+        if (link && !link.isMix) setOfferedPlaylistUrl(playlistUrlFromId(link.listId));
         // Formats will be set via the onFormatsReceived event listener
       } else {
         setStatus(`Error getting video info: ${result.error}`);
@@ -238,8 +275,20 @@ function App() {
     }
   };
 
+  const handleOpenOfferedPlaylist = async () => {
+    setStatus("Loading playlist...");
+    const loaded = await playlist.load(offeredPlaylistUrl);
+    if (loaded.success) {
+      clearVideoInfo();
+      setOfferedPlaylistUrl(null);
+      setStatus("");
+    } else {
+      setStatus(`Error getting playlist: ${loaded.error}`);
+    }
+  };
+
   const handleKeyPress = (e) => {
-    if (e.key === "Enter" && !isDownloading && !isGettingInfo && url.trim()) {
+    if (e.key === "Enter" && !busy && !isGettingInfo && url.trim()) {
       handleGetInfo();
     }
   };
@@ -312,11 +361,35 @@ function App() {
             onUrlChange={setUrl}
             onKeyPress={handleKeyPress}
             onGetInfo={handleGetInfo}
-            isDownloading={isDownloading}
-            isGettingInfo={isGettingInfo}
+            isDownloading={busy}
+            isGettingInfo={isGettingInfo || playlist.isLoading}
           />
 
+          {playlist.info && (
+            <PlaylistPanel
+              playlist={playlist}
+              onOpenFolder={() => electronService.openPlaylistFolder()}
+            >
+              <DownloadPathSelector
+                downloadPath={downloadPath}
+                onChooseFolder={handleChooseFolder}
+                isDownloading={busy}
+              />
+            </PlaylistPanel>
+          )}
+
+          {!playlist.info && (
+          <>
           <VideoInfoCard videoInfo={videoInfo} />
+
+          {videoInfo && offeredPlaylistUrl && (
+            <div className="playlist-offer">
+              <span>This video is part of a playlist.</span>
+              <button className="info-button" onClick={handleOpenOfferedPlaylist}>
+                View playlist
+              </button>
+            </div>
+          )}
 
           <FormatSelection
             availableFormats={availableFormats}
@@ -360,7 +433,15 @@ function App() {
             />
           )}
 
-          <StatusMessage status={status} isDownloading={isDownloading} />
+          </>
+          )}
+
+          <StatusMessage
+            // The playlist panel shows its own progress and summary, so only
+            // surface errors here while it is open.
+            status={playlist.info && !/error/i.test(status) ? "" : status}
+            isDownloading={isDownloading || playlist.isDownloading}
+          />
         </div>
 
         <DownloadHistory

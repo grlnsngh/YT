@@ -11,8 +11,12 @@ const config = require('../config.json');
 let customDownloadPath = null;
 
 function getDownloadsDir() {
-  // Prefer config, fallback to default
-  return config.downloadsDir || path.join(os.homedir(), 'Downloads', 'YT-Downloads');
+  // Prefer an env override (used by tests), then config, then the default
+  return (
+    process.env.YTDL_DOWNLOAD_DIR ||
+    config.downloadsDir ||
+    path.join(os.homedir(), 'Downloads', 'YT-Downloads')
+  );
 }
 
 function getCurrentDownloadDir() {

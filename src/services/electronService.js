@@ -19,6 +19,41 @@ class ElectronService {
     this.api.removeAllListeners('formats-received');
   }
 
+  // --- Playlists ---
+  async getPlaylistInfo(url) {
+    if (!this.isAvailable()) throw new Error('Electron API not available');
+    return await this.api.getPlaylistInfo(url);
+  }
+
+  async downloadPlaylist(payload) {
+    if (!this.isAvailable()) throw new Error('Electron API not available');
+    return await this.api.downloadPlaylist(payload);
+  }
+
+  async cancelPlaylist() {
+    if (!this.isAvailable()) return false;
+    return await this.api.cancelPlaylist();
+  }
+
+  async openPlaylistFolder() {
+    if (!this.isAvailable()) return false;
+    return await this.api.openPlaylistFolder();
+  }
+
+  onPlaylistEvents({ onProgress, onItemProgress, onComplete }) {
+    if (!this.isAvailable()) return;
+    this.api.onPlaylistProgress(onProgress);
+    this.api.onPlaylistItemProgress(onItemProgress);
+    this.api.onPlaylistComplete(onComplete);
+  }
+
+  offPlaylistEvents() {
+    if (!this.isAvailable()) return;
+    this.api.removeAllListeners('playlist-progress');
+    this.api.removeAllListeners('playlist-item-progress');
+    this.api.removeAllListeners('playlist-complete');
+  }
+
   offSetupProgress() {
     if (!this.isAvailable()) return;
     this.api.removeAllListeners('setup-progress');

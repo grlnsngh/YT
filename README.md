@@ -11,6 +11,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 - Download videos in the quality you choose, up to 4K, or audio only
 - Shows the video's title, thumbnail, channel and the file size of each quality before you download
 - Real-time progress with speed and time remaining
+- **Download whole playlists**: pick the videos and a quality, and they're saved in order into a folder named after the playlist
 - Download history with one-click copy of the link
 - Choose where files are saved
 - Installs per user (no admin rights) and sets up its own tools on first launch
@@ -42,6 +43,17 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 4. **Pick a format** from the dropdown, or choose _Audio only_
 5. **Click "Download"**. Use **Change** beside "Save to" to pick another folder
 6. Files are saved to `Downloads\YT-Downloads` unless you choose otherwise
+
+### Downloading a playlist
+
+1. Paste a playlist link (`youtube.com/playlist?list=…`) and click **Get info**. If you paste a video that belongs to a playlist, click **View playlist** on the notice that appears.
+2. Every available video is ticked. Untick the ones you don't want, or use **Select all** / **None**.
+3. Pick a **Quality**. "Up to 1080p" means the best stream at or below 1080p, since not every video offers every resolution. **Audio only** is also available.
+4. Click **Download N videos**. They download one at a time, with overall progress and a status next to each video. **Cancel** stops the current download and skips the rest.
+
+Files go into a folder named after the playlist, numbered by their position in the playlist (`01 - …`, `03 - …`), so they sort in order even if you only picked some. A video that is private, deleted or fails is skipped and listed in the summary at the end; running the same download again skips files you already have, so it's safe to retry. **Open folder** appears when it's done.
+
+Limits: YouTube **Mixes** (the endless auto-generated "radio" playlists) can't be downloaded as playlists, and very large playlists show their first 500 videos.
 
 ## 🧑‍💻 Running from source
 
@@ -81,13 +93,14 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
 └── src/
     ├── App.js, App.css        # Main React component and styling
     ├── components/            # URL input, video card, format picker, progress,
-    │                          #   history, first-launch SetupScreen
-    ├── hooks/                 # Download state and history
+    │                          #   history, PlaylistPanel, first-launch SetupScreen
+    ├── hooks/                 # Download, playlist and history state
     ├── utils/                 # Formatting and status-message helpers
     └── services/              # Runs in the Electron main process
         ├── toolManager.js     # Downloads + verifies yt-dlp and ffmpeg
         ├── setupController.js # First-launch setup, progress, yt-dlp auto-update
         ├── downloadService.js # Runs yt-dlp for info and downloads
+        ├── playlistService.js # Lists playlists, downloads the chosen videos in turn
         ├── formatHelpers.js   # File-size estimates per quality
         ├── ipcHandlers.js     # Messages between the UI and main process
         ├── command.js         # Safely handles tool paths containing spaces
@@ -134,6 +147,13 @@ The installer isn't code-signed. Choose **More info → Run anyway**. If your an
 yt-dlp is out of date. The installed app updates it every time it starts, so closing and reopening it usually fixes this. If it persists, delete `%APPDATA%\Video Downloader\tools` and reopen the app.
 
 When running from source with your own copy of yt-dlp, update it yourself: `.\yt-dlp.exe -U` or `python -m pip install -U yt-dlp`.
+
+### Playlist problems
+
+- **"That's a YouTube Mix"**: Mixes are endless auto-generated playlists and can't be downloaded as a playlist. Open one video from it, or use a normal playlist.
+- **"This playlist couldn't be opened"**: the playlist is private or deleted, or the link is wrong.
+- **Some videos show "Unavailable" or "Failed"**: they are private, deleted or region-locked. The rest still download.
+- **I cancelled halfway**: finished videos are kept, and the interrupted one resumes if you start the same download again.
 
 ### Download fails
 
