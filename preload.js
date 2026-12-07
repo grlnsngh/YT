@@ -9,6 +9,9 @@ const EVENT_CHANNELS = new Set([
   'playlist-progress',
   'playlist-item-progress',
   'playlist-complete',
+  'queue-progress',
+  'queue-item-progress',
+  'queue-complete',
   'setup-progress',
 ])
 
@@ -46,6 +49,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onPlaylistProgress: on('playlist-progress'),
   onPlaylistItemProgress: on('playlist-item-progress'),
   onPlaylistComplete: on('playlist-complete'),
+
+  // Queue (several links, one after another)
+  downloadQueue: (payload) => ipcRenderer.invoke('download-queue', payload),
+  cancelQueue: () => ipcRenderer.invoke('cancel-queue'),
+  openQueueFolder: () => ipcRenderer.invoke('open-queue-folder'),
+  onQueueProgress: on('queue-progress'),
+  onQueueItemProgress: on('queue-item-progress'),
+  onQueueComplete: on('queue-complete'),
 
   // First-launch setup (downloading yt-dlp / ffmpeg)
   getSetupState: () => ipcRenderer.invoke('get-setup-state'),

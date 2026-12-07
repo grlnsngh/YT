@@ -6,6 +6,9 @@ import "./App.css";
 import { useDownloader } from "./hooks/useDownloader";
 import { useDownloadHistory } from "./hooks/useDownloadHistory";
 import { usePlaylist } from "./hooks/usePlaylist";
+import { useQueue } from "./hooks/useQueue";
+import { extractLinks, isOnlyLinks } from "./utils/links";
+import { presetForLabel } from "./utils/qualityOptions";
 import { parsePlaylistLink, playlistUrlFromId } from "./utils/playlistLink";
 
 // Services
@@ -21,6 +24,7 @@ import StatusMessage from "./components/StatusMessage";
 import DownloadHistory from "./components/DownloadHistory";
 import SetupScreen from "./components/SetupScreen";
 import PlaylistPanel from "./components/PlaylistPanel";
+import QueuePanel from "./components/QueuePanel";
 import DownloadResult from "./components/DownloadResult";
 import Skeleton from "./components/Skeleton";
 import Icon from "./components/Icons";
@@ -85,6 +89,18 @@ function App() {
     },
   });
 
+  // "Download several links, one after another" mode
+  const queue = useQueue({
+    onFinished: (summary) => {
+      for (const r of summary.results || []) {
+        if (r.ok) {
+          addToHistory({ url: r.url, title: r.title || r.url, filename: r.filePath || undefined });
+        }
+      }
+      setStatus(""); // the queue panel shows its own summary
+    },
+  });
+
   // App version for the footer
   const [appVersion, setAppVersion] = useState("");
   useEffect(() => {
@@ -112,7 +128,7 @@ function App() {
   // When a single video's link also carries a playlist, we offer to open it.
   const [offeredPlaylistUrl, setOfferedPlaylistUrl] = useState(null);
   // Anything that should lock the URL box and folder picker.
-  const busy = isDownloading || playlist.isDownloading || playlist.isLoading;
+  const busy = isDownloading || playlist.isDownloading || playlist.isLoading || queue.isDownloading;
 
   // First-launch setup (downloading yt-dlp / ffmpeg). `null` = not known yet.
   const [setup, setSetup] = useState(null);
@@ -262,12 +278,46 @@ function App() {
     }
   };
 
+  // Puts links (strings, or { url, title, thumbnail } objects) into the queue
+  // and swaps the single-video view for the queue panel.
+  const addLinksToQueue = (entries) => {
+    playlist.close();
+    clearVideoInfo();
+    setAvailableFormats([]);
+    setOfferedPlaylistUrl(null);
+    setLastResult(null);
+    setUrl("");
+    const added = queue.add(entries);
+    if (added === entries.length) setStatus("");
+    else
+      flashToast(
+        added === 0
+          ? "Those links are already in the queue."
+          : `Added ${added}. The rest were already in the queue.`
+      );
+  };
+
+  // "Add to queue" on a loaded video: keeps its title and thumbnail, and starts
+  // the queue at the quality card that was selected.
+  const handleAddToQueue = () => {
+    if (!videoInfo || !url.trim()) return;
+    if (!queue.isOpen) queue.setQuality(presetForLabel(selectedFormat && selectedFormat.label));
+    addLinksToQueue([{ url: url.trim(), title: videoInfo.title, thumbnail: videoInfo.thumbnail }]);
+  };
+
   // `linkOverride` lets a pasted or re-opened link load without waiting for the
   // link box to update; the click handlers pass an event there, which is ignored.
   const handleGetInfo = async (linkOverride) => {
     const target = typeof linkOverride === "string" ? linkOverride : url;
     if (!target.trim()) {
       setStatus("Paste a video link first.");
+      return;
+    }
+
+    // Several links at once, or any link while the queue is open: queue them.
+    const found = extractLinks(target);
+    if (isOnlyLinks(target) && (found.length > 1 || queue.isOpen)) {
+      addLinksToQueue(found);
       return;
     }
 
@@ -374,6 +424,10 @@ function App() {
         flashToast("The clipboard is empty.");
         return;
       }
+      if (isOnlyLinks(text) && (extractLinks(text).length > 1 || queue.isOpen)) {
+        addLinksToQueue(extractLinks(text));
+        return;
+      }
       setUrl(text);
     } catch (error) {
       setStatus(`Error: ${error.message}`);
@@ -392,11 +446,12 @@ function App() {
         !(el.classList && el.classList.contains("url-input"));
       if (inOtherField) return;
       const text = ((e.clipboardData && e.clipboardData.getData("text")) || "").trim();
-      if (!/^https?:\/\/\S+$/i.test(text) || text.length > 2048) return;
+      // One or more links and nothing else (not a sentence that mentions a link).
+      if (!isOnlyLinks(text) || text.length > 20000) return;
       const { busy: isBusy, isGettingInfo: isLoading, handleGetInfo: load } = latest.current;
       if (isBusy || isLoading) return;
       e.preventDefault();
-      setUrl(text);
+      if (extractLinks(text).length === 1) setUrl(text);
       load(text);
     };
     document.addEventListener("paste", onPaste);
@@ -413,8 +468,24 @@ function App() {
   // Before anything is loaded we show a welcoming first screen; afterwards the
   // link bar shrinks to make room for the content.
   const isLoadingLink = isGettingInfo || playlist.isLoading;
-  const hasContent = !!(playlist.info || videoInfo || lastResult || isLoadingLink);
-  const showStandaloneSave = !playlist.info && !videoInfo && !isLoadingLink;
+  const hasContent = !!(playlist.info || queue.isOpen || videoInfo || lastResult || isLoadingLink);
+  const showStandaloneSave = !playlist.info && !queue.isOpen && !videoInfo && !isLoadingLink;
+
+  const subtitlesCheckbox = (
+    <label className="option-row">
+      <input
+        type="checkbox"
+        checked={saveSubtitles}
+        onChange={(e) => toggleSubtitles(e.target.checked)}
+      />
+      <span className="option-box" aria-hidden="true">
+        <Icon name="check" size={12} strokeWidth={3} />
+      </span>
+      <span className="option-text">
+        Also save English subtitles <small>(.srt file, when the video has them)</small>
+      </span>
+    </label>
+  );
 
   const saveRow = (
     <DownloadPathSelector
@@ -468,13 +539,14 @@ function App() {
               isDownloading={busy}
               isGettingInfo={isLoadingLink}
               compact={hasContent}
+              queueOpen={queue.isOpen}
             />
 
             <StatusMessage
               // The playlist panel shows its own progress and summary, so only
               // surface errors here while it is open.
-              status={playlist.info && !/error/i.test(status) ? "" : status}
-              isDownloading={isDownloading || playlist.isDownloading}
+              status={(playlist.info || queue.isOpen) && !/error/i.test(status) ? "" : status}
+              isDownloading={isDownloading || playlist.isDownloading || queue.isDownloading}
             />
 
             {!hasContent && <FeatureRow />}
@@ -528,7 +600,18 @@ function App() {
               </PlaylistPanel>
             )}
 
-            {!playlist.info && !isLoadingLink && (
+            {queue.isOpen && (
+              <QueuePanel
+                queue={queue}
+                saveSubtitles={saveSubtitles}
+                subtitlesOption={subtitlesCheckbox}
+                onOpenFolder={() => electronService.openQueueFolder()}
+              >
+                {saveRow}
+              </QueuePanel>
+            )}
+
+            {!playlist.info && !queue.isOpen && !isLoadingLink && (
               <>
                 {lastResult && !videoInfo && (
                   <DownloadResult result={lastResult} onShow={handleShowDownload} onPlay={handlePlayDownload} />
@@ -556,24 +639,21 @@ function App() {
                 )}
 
                 {videoInfo && !isDownloading && selectedFormat && selectedFormat.kind === "video" && (
-                  <label className="option-row">
-                    <input
-                      type="checkbox"
-                      checked={saveSubtitles}
-                      onChange={(e) => toggleSubtitles(e.target.checked)}
-                    />
-                    <span className="option-box" aria-hidden="true">
-                      <Icon name="check" size={12} strokeWidth={3} />
-                    </span>
-                    <span className="option-text">
-                      Also save English subtitles <small>(.srt file, when the video has them)</small>
-                    </span>
-                  </label>
+                  subtitlesCheckbox
                 )}
 
                 {videoInfo && !isDownloading && (
                   <div className="action-bar">
                     {saveRow}
+                    <button
+                      type="button"
+                      className="info-button"
+                      onClick={handleAddToQueue}
+                      title="Add this video to a list that downloads one after another"
+                    >
+                      <Icon name="list" size={16} />
+                      Add to queue
+                    </button>
                     <button
                       onClick={handleDownload}
                       disabled={!url.trim()}

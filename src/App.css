@@ -1744,3 +1744,33 @@ select:focus-visible,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   Queue (extra rules; the list itself reuses the playlist styles above)
+   ========================================================================== */
+
+.queue-row {
+  cursor: default;
+}
+
+.queue-thumb-ph {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.queue-remove {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  opacity: 0.55;
+}
+
+.playlist-item:hover .queue-remove,
+.queue-remove:focus-visible {
+  opacity: 1;
+}
+
+.action-bar .secondary-button {
+  flex-shrink: 0;
+}

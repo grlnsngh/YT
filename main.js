@@ -6,6 +6,7 @@ const security = require("./src/services/security.js");
 const { registerIpcHandlers } = require("./src/services/ipcHandlers.js");
 const downloadService = require("./src/services/downloadService.js");
 const playlistService = require("./src/services/playlistService.js");
+const queueService = require("./src/services/queueService.js");
 const { createSetupController } = require("./src/services/setupController.js");
 
 // Lets Windows attribute notifications to the app (and group its taskbar icon).
@@ -112,6 +113,9 @@ function helpersFactory() {
     downloadPlaylist: (payload) => playlistService.downloadPlaylist(ytdlpCommand, payload, mainWindow),
     cancelPlaylist: () => playlistService.cancelPlaylist(),
     getPlaylistFolder: () => playlistService.getLastFolder(),
+    downloadQueue: (payload) => queueService.downloadQueue(ytdlpCommand, payload, mainWindow),
+    cancelQueue: () => queueService.cancelQueue(),
+    getQueueFolder: () => queueService.getLastFolder(),
   };
 }
 

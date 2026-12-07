@@ -25,6 +25,7 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 - Real-time progress with speed and time remaining, also on the taskbar button
 - A Windows notification when a download finishes while you're in another window, and the PC won't go to sleep mid-download
 - **Download whole playlists**: pick the videos and a quality, and they're saved in order into a folder named after the playlist
+- **Queue several links**: paste a few links at once (or use **Add to queue**) and they download one after another at the quality you choose, so you can walk away
 - Cancel any download, and jump straight to the finished file with **Show in folder**
 - Remembers your download folder and your history between launches
 - Plain-English error messages ("This video is private", "Your disk is full"), not raw logs
@@ -69,6 +70,14 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 Files go into a folder named after the playlist, numbered by their position in the playlist (`01 - …`, `03 - …`), so they sort in order even if you only picked some. A video that is private, deleted or fails is skipped and listed in the summary at the end; running the same download again skips files you already have, so it's safe to retry. **Open folder** appears when it's done.
 
 Limits: YouTube **Mixes** (the endless auto-generated "radio" playlists) can't be downloaded as playlists, and very large playlists show their first 500 videos.
+
+### Downloading several links (the queue)
+
+1. Paste several links at once, one per line (copy them from a list, a chat or a document), or load a video and click **Add to queue**. The link box also takes more links while the queue is open.
+2. Pick one **Quality** for the whole queue (including **MP3**), and tick **Also save English subtitles** if you want them.
+3. Click **Download N links**. They download one at a time, and each shows **Done** or **Failed** with the reason. **Cancel** stops the current one and skips the rest.
+
+Files go straight into your download folder. A link that fails (private, deleted, unsupported) doesn't stop the others. Fix or remove it and click **Download** again: links that are already saved aren't downloaded twice.
 
 ### Which sites work
 
@@ -121,6 +130,7 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
         ├── setupController.js # First-launch setup, progress, yt-dlp auto-update
         ├── downloadService.js # Runs yt-dlp for info and downloads
         ├── playlistService.js # Lists playlists, downloads the chosen videos in turn
+        ├── queueService.js    # Downloads a list of pasted links one after another
         ├── formatHelpers.js   # File-size estimates per quality
         ├── ipcHandlers.js     # Messages between the UI and main process
         ├── security.js        # Only the app's own page may navigate or call in

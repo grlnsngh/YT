@@ -1,17 +1,7 @@
 import React, { useEffect } from 'react';
 import Icon from './Icons';
 import { formatDuration } from '../utils/formatters';
-
-const QUALITY_OPTIONS = [
-  { value: 'best', label: 'Best available' },
-  { value: '2160', label: 'Up to 4K (2160p)' },
-  { value: '1440', label: 'Up to 1440p' },
-  { value: '1080', label: 'Up to 1080p' },
-  { value: '720', label: 'Up to 720p' },
-  { value: '480', label: 'Up to 480p' },
-  { value: '360', label: 'Up to 360p' },
-  { value: 'mp3', label: 'MP3 (audio only)' },
-];
+import { QUALITY_OPTIONS } from '../utils/qualityOptions';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

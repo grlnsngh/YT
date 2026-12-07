@@ -49,6 +49,9 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
     downloadPlaylist,
     cancelPlaylist,
     getPlaylistFolder,
+    downloadQueue,
+    cancelQueue,
+    getQueueFolder,
   } = helpers;
 
   const send = (channel, data) => {
@@ -84,6 +87,40 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
   // Opens only the folder the app itself created, never a path from the UI.
   handle('open-playlist-folder', async () => {
     const folder = getPlaylistFolder();
+    if (folder && fs.existsSync(folder)) {
+      await shell.openPath(folder);
+      return true;
+    }
+    return false;
+  });
+
+  // --- Queue (several links, one after another) ---------------------------
+  // Runs in the background; progress and the final summary arrive as events.
+  handle('download-queue', async (event, payload) => {
+    const links = payload && Array.isArray(payload.links) ? payload.links : [];
+    downloadQueue({
+      links,
+      quality: payload && payload.quality,
+      subtitles: !!payload && payload.subtitles === true,
+    }).catch((error) => {
+      send('queue-complete', {
+        success: false,
+        cancelled: false,
+        downloaded: 0,
+        failed: [],
+        results: [],
+        total: 0,
+        error: error.message,
+      });
+    });
+    return { success: true, message: 'Queue started' };
+  });
+
+  handle('cancel-queue', async () => cancelQueue());
+
+  // Opens only the download folder the app itself used, never a path from the UI.
+  handle('open-queue-folder', async () => {
+    const folder = getQueueFolder();
     if (folder && fs.existsSync(folder)) {
       await shell.openPath(folder);
       return true;

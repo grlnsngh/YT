@@ -11,6 +11,7 @@ const URLInput = ({
   isDownloading,
   isGettingInfo,
   compact,
+  queueOpen,
 }) => {
   const hasText = url.trim().length > 0;
   return (
@@ -21,7 +22,7 @@ const URLInput = ({
         value={url}
         onChange={(e) => onUrlChange(e.target.value)}
         onKeyPress={onKeyPress}
-        placeholder="Paste a video or playlist link"
+        placeholder={queueOpen ? "Paste more links to add them to the queue" : "Paste a video or playlist link"}
         className="url-input"
         disabled={isDownloading}
         spellCheck={false}
@@ -63,7 +64,7 @@ const URLInput = ({
             Fetching…
           </>
         ) : (
-          'Get info'
+          queueOpen ? 'Add' : 'Get info'
         )}
       </button>
     </div>
