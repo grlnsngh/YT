@@ -19,8 +19,33 @@ class ElectronService {
     this.api.removeAllListeners('formats-received');
   }
 
+  offSetupProgress() {
+    if (!this.isAvailable()) return;
+    this.api.removeAllListeners('setup-progress');
+  }
+
   isAvailable() {
     return !!this.api;
+  }
+
+  async getSetupState() {
+    if (!this.isAvailable()) return null;
+    return await this.api.getSetupState();
+  }
+
+  async retrySetup() {
+    if (!this.isAvailable()) return;
+    return await this.api.retrySetup();
+  }
+
+  async skipFfmpegSetup() {
+    if (!this.isAvailable()) return;
+    return await this.api.skipFfmpegSetup();
+  }
+
+  onSetupProgress(callback) {
+    if (!this.isAvailable()) return;
+    this.api.onSetupProgress(callback);
   }
 
   async downloadVideo(url, format) {

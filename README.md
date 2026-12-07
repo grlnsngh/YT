@@ -9,32 +9,31 @@ A free, open-source YouTube video downloader built with Electron, React, and yt-
 - Real-time download progress
 - Download history tracking
 - Clean, modern React UI
-- Cross-platform (Windows, macOS, Linux)
+- Windows installer; first launch sets itself up (no manual installs)
 
-## 📋 Prerequisites
+## 💾 Installing (Windows)
 
-Before running this application, you need to install **yt-dlp** and **ffmpeg**:
+Download `Video-Downloader-Setup-<version>.exe` from the project's GitHub Releases page and run it. No admin rights are needed.
 
-### Automated Installation (Recommended)
+The first time you open the app it downloads the two tools it relies on, with a progress bar:
 
-1. **Install Python** (if not already installed):
+| Tool       | Size    | Purpose                                         |
+| ---------- | ------- | ----------------------------------------------- |
+| **yt-dlp** | ~23 MB  | Fetches videos from YouTube                     |
+| **ffmpeg** | ~114 MB | Joins video and audio for HD / 4K downloads     |
 
-   - Download from [python.org](https://www.python.org/downloads/)
-   - Make sure to check "Add Python to PATH" during installation
+- Both are checked against the publisher's SHA-256 checksum before use.
+- They are stored per-user in `%APPDATA%\Video Downloader\tools`, so uninstalling the app doesn't leave them in Program Files.
+- yt-dlp updates itself each time the app starts, because YouTube changes often enough to break old versions.
+- If ffmpeg can't be downloaded you can continue without it, but 1440p and 4K videos then arrive as separate video and audio files.
 
-2. **Run the installation scripts**:
-   ```bash
-   python install_yt_dlp.py
-   python install_ffmpeg.py
-   ```
+> The installer is not code-signed, so Windows SmartScreen may show an "unknown publisher" warning. Choose **More info → Run anyway**.
 
-### Manual Installation Options
+## 📋 Running from source
 
-- **yt-dlp**:
-  - Via pip: `pip install yt-dlp`
-  - Direct download (Windows): Get yt-dlp.exe from [GitHub releases](https://github.com/yt-dlp/yt-dlp/releases) and add to PATH
-  - Package managers: `choco install yt-dlp` (Windows), `brew install yt-dlp` (macOS), `sudo apt install yt-dlp` (Linux)
-- **ffmpeg**: Download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH
+You need [Node.js](https://nodejs.org/) (18 or newer). You do **not** need to install yt-dlp or ffmpeg yourself: if the app can't find them it downloads its own copies on first launch, exactly like the installed version.
+
+If you already have them, the app uses these when running from source (in this order): a `yt-dlp.exe` / `ffmpeg.exe` next to `main.js`, then anything on your `PATH`. The Python scripts `install_yt_dlp.py` and `install_ffmpeg.py` are still there if you'd rather place them manually.
 
 ## 🏃‍♂️ Running the Application
 
@@ -44,14 +43,7 @@ Before running this application, you need to install **yt-dlp** and **ffmpeg**:
    npm install
    ```
 
-2. **Run the Python installation scripts** (if not done in Prerequisites):
-
-   ```bash
-   python install_yt_dlp.py
-   python install_ffmpeg.py
-   ```
-
-3. **Start the app** with one command:
+2. **Start the app** with one command:
 
    ```bash
    npm run dev
@@ -112,7 +104,11 @@ Electron (Main Process)
 npm run build
 ```
 
-This will create a distributable version of the app in the `dist/` folder.
+This compiles the UI and produces a Windows installer, `dist/Video-Downloader-Setup-<version>.exe`. The installer does **not** contain yt-dlp or ffmpeg (the app downloads them on first launch), so it stays small.
+
+For a quick test without making an installer, `npm run pack` produces an unpacked app in `dist/win-unpacked/` that you can run directly.
+
+**Publishing a release:** bump `version` in `package.json`, run `npm run build`, then attach the `.exe` from `dist/` to a new [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
 ## 🔧 Configuration
 
@@ -132,10 +128,11 @@ This tool is for educational purposes only. Please respect YouTube's Terms of Se
 
 ## 🐛 Troubleshooting
 
-### "yt-dlp not found" Error
+### Setup fails on first launch
 
-- Make sure yt-dlp is installed and accessible from command line
-- Try running `yt-dlp --version` in terminal to verify installation
+- The app needs internet access to download yt-dlp and ffmpeg. Check your connection (or proxy/firewall) and choose **Try again**.
+- If ffmpeg alone can't be downloaded, choose **Continue without ffmpeg**. Everything still works, but 1440p and 4K videos download as separate video and audio files.
+- If security software quarantines `yt-dlp.exe`, allow it, or delete `%APPDATA%\Video Downloader\tools` and reopen the app.
 
 ### "The following content is not available on this app" (or every video fails)
 

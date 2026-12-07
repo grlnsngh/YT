@@ -9,6 +9,7 @@ const config = require("./src/config.json");
 const { getCurrentDownloadDir, setCustomDownloadPath } = require("./src/services/utils.js");
 const { registerIpcHandlers } = require("./src/services/ipcHandlers.js");
 const downloadService = require("./src/services/downloadService.js");
+const { createSetupController } = require("./src/services/setupController.js");
 
 let mainWindow = null;
 
@@ -79,42 +80,22 @@ function helpersFactory() {
 app.whenReady().then(async () => {
   createWindow();
 
-  // Check if yt-dlp is available
-  const ytdlpResult = await downloadService.checkYtDlp(__dirname);
-  if (ytdlpResult.found) {
-    ytdlpCommand = ytdlpResult.command;
-    ytdlpCommandRef.value = ytdlpCommand;
-    // Also check if FFmpeg is available for merging
-    const ffmpegAvailable = await downloadService.checkFFmpeg(__dirname);
-    if (!ffmpegAvailable) {
-      dialog.showMessageBox(mainWindow, {
-        type: "info",
-        title: "FFmpeg Not Found",
-        message: "FFmpeg is not installed on your system.",
-        detail:
-          "The app will work fine, but high-quality videos (4K, 1440p) may download as separate video and audio files.\n\nFor automatic merging, install FFmpeg:\n\n1. Download: https://ffmpeg.org/download.html\n2. Extract and add to your system PATH\n3. Restart the app\n\nOr place ffmpeg.exe in this folder:\n" +
-          __dirname,
-        buttons: ["Continue"],
-      });
-    }
-  } else {
-    ytdlpCommand = null;
-    ytdlpCommandRef.value = null;
-    dialog.showErrorBox(
-      "yt-dlp not found",
-      "yt-dlp is required but not found on your system.\n\n" +
-        "SOLUTION:\n" +
-        "1. Download yt-dlp.exe from: https://github.com/yt-dlp/yt-dlp/releases\n" +
-        "2. Place yt-dlp.exe in this folder: " +
-        __dirname +
-        "\n" +
-        "3. Restart the application\n\n" +
-        "OR install Python and run: pip install yt-dlp"
-    );
-  }
-
-  // Register all IPC handlers
+  // Register IPC handlers up front: the UI asks for setup progress while the
+  // tools are still being located/downloaded. Handlers read ytdlpCommand lazily.
   registerIpcHandlers(mainWindow, ytdlpCommandRef, helpersFactory());
+
+  // Find yt-dlp and ffmpeg, downloading them on first launch if missing.
+  const setup = createSetupController({
+    appDir: __dirname,
+    getWindow: () => mainWindow,
+    onYtDlpReady: (command, ffmpegDir) => {
+      ytdlpCommand = command;
+      ytdlpCommandRef.value = command;
+      downloadService.setFfmpegLocation(ffmpegDir);
+    },
+  });
+  setup.register();
+  setup.start();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

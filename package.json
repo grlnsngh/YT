@@ -1,5 +1,6 @@
 {
   "name": "youtube-downloader-electron",
+  "productName": "Video Downloader",
   "version": "1.0.0",
   "description": "Free YouTube video downloader using Electron, React, and yt-dlp",
   "main": "main.js",
@@ -8,7 +9,8 @@
     "react-bg": "cross-env BROWSER=none react-scripts start",
     "dev": "concurrently -k -s first -n react,electron \"npm run react-bg\" \"wait-on http://localhost:3000 && electron .\"",
     "react-build": "react-scripts build",
-    "build": "npm run react-build && electron-builder",
+    "build": "npm run react-build && electron-builder --win",
+    "pack": "npm run react-build && electron-builder --win --dir",
     "postinstall": "electron-builder install-app-deps"
   },
   "keywords": [
@@ -35,6 +37,41 @@
     "cross-env": "^7.0.3"
   },
   "homepage": "./",
+  "build": {
+    "appId": "com.grlnsngh.videodownloader",
+    "productName": "Video Downloader",
+    "artifactName": "Video-Downloader-Setup-${version}.${ext}",
+    "extraMetadata": {
+      "main": "main.js"
+    },
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/config.json",
+      "src/services/**/*",
+      "build/**/*",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    }
+  },
   "browserslist": {
     "production": [
       ">0.2%",

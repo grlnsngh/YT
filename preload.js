@@ -46,6 +46,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onFormatsReceived: (callback) => {
     ipcRenderer.on('formats-received', (event, formats) => callback(formats))
   },
+
+  // First-launch setup (downloading yt-dlp / ffmpeg)
+  getSetupState: () => ipcRenderer.invoke('get-setup-state'),
+  retrySetup: () => ipcRenderer.invoke('retry-setup'),
+  skipFfmpegSetup: () => ipcRenderer.invoke('skip-ffmpeg-setup'),
+  onSetupProgress: (callback) => {
+    ipcRenderer.on('setup-progress', (event, state) => callback(state))
+  },
   
   // Remove listeners (cleanup)
   removeAllListeners: (channel) => {

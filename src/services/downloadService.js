@@ -6,17 +6,30 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const { getCurrentDownloadDir } = require("./utils");
+const { splitCommand } = require("./command");
 
-// Check if yt-dlp is available
-async function checkYtDlp(appDir) {
+// Folder holding ffmpeg.exe, passed to yt-dlp so it can merge video + audio.
+// Null means "let yt-dlp find ffmpeg itself" (e.g. one on PATH).
+let ffmpegLocation = null;
+function setFfmpegLocation(dir) {
+  ffmpegLocation = dir || null;
+}
+
+// Where to look for yt-dlp when running from source (not the installed app):
+// a copy beside the project, then anything on PATH.
+function devYtDlpCandidates(appDir) {
+  return [
+    path.join(appDir, "yt-dlp.exe"),
+    "yt-dlp",
+    "python -m yt_dlp",
+    "py -m yt_dlp",
+    "python3 -m yt_dlp",
+  ];
+}
+
+// Return the first command in `possibleCommands` that runs `--version` OK.
+async function checkYtDlp(possibleCommands) {
   return new Promise((resolve) => {
-    const possibleCommands = [
-      path.join(appDir, "yt-dlp.exe"),
-      "yt-dlp",
-      "python -m yt_dlp",
-      "py -m yt_dlp",
-      "python3 -m yt_dlp",
-    ];
     let commandIndex = 0;
     function tryNextCommand() {
       if (commandIndex >= possibleCommands.length) {
@@ -24,16 +37,8 @@ async function checkYtDlp(appDir) {
         return;
       }
       const cmd = possibleCommands[commandIndex];
-      let mainCmd, cmdArgs;
-      if (cmd.includes(" ")) {
-        const args = cmd.split(" ");
-        mainCmd = args.shift();
-        cmdArgs = [...args, "--version"];
-      } else {
-        mainCmd = cmd;
-        cmdArgs = ["--version"];
-      }
-      const ytdlp = spawn(mainCmd, cmdArgs);
+      const { file, args } = splitCommand(cmd);
+      const ytdlp = spawn(file, [...args, "--version"], { windowsHide: true });
       ytdlp.on("close", (code) => {
         if (code === 0) {
           resolve({ found: true, command: cmd });
@@ -62,19 +67,26 @@ function checkSystemFFmpeg() {
   }
 }
 
-// Check if FFmpeg is available (async)
-async function checkFFmpeg(appDir) {
+// Check if FFmpeg is available (async). `managedDir` is the folder the app
+// downloads ffmpeg into; `devDir` (optional) is a project folder to also check
+// when running from source. Falls back to ffmpeg on PATH.
+// Resolves to { found, location } where location is the folder to hand to
+// yt-dlp (null when ffmpeg is only on PATH).
+async function checkFFmpeg(managedDir, devDir) {
   return new Promise((resolve) => {
-    const localFFmpeg = path.join(appDir, "ffmpeg.exe");
-    if (fs.existsSync(localFFmpeg)) {
-      resolve(true);
+    if (managedDir && fs.existsSync(path.join(managedDir, "ffmpeg.exe"))) {
+      resolve({ found: true, location: managedDir });
       return;
     }
-    const ffmpeg = spawn("ffmpeg", ["-version"]);
+    if (devDir && fs.existsSync(path.join(devDir, "ffmpeg.exe"))) {
+      resolve({ found: true, location: devDir });
+      return;
+    }
+    const ffmpeg = spawn("ffmpeg", ["-version"], { windowsHide: true });
     ffmpeg.on("close", (code) => {
-      resolve(code === 0);
+      resolve({ found: code === 0, location: null });
     });
-    ffmpeg.on("error", () => resolve(false));
+    ffmpeg.on("error", () => resolve({ found: false, location: null }));
   });
 }
 
@@ -86,34 +98,20 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
       return;
     }
     const downloadDir = getCurrentDownloadDir();
-    let mainCmd, cmdArgs;
-    if (ytdlpCommand.includes(" ")) {
-      const args = ytdlpCommand.split(" ");
-      mainCmd = args.shift();
-      cmdArgs = [
-        ...args,
-        "--encoding",
-        "utf-8",
-        url,
-        "-f",
-        format,
-        "-o",
-        path.join(downloadDir, "%(title)s.%(ext)s"),
-      ];
-    } else {
-      mainCmd = ytdlpCommand;
-      cmdArgs = [
-        "--encoding",
-        "utf-8",
-        url,
-        "-f",
-        format,
-        "-o",
-        path.join(downloadDir, "%(title)s.%(ext)s"),
-      ];
-    }
+    const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
+    const cmdArgs = [
+      ...baseArgs,
+      "--encoding",
+      "utf-8",
+      ...(ffmpegLocation ? ["--ffmpeg-location", ffmpegLocation] : []),
+      url,
+      "-f",
+      format,
+      "-o",
+      path.join(downloadDir, "%(title)s.%(ext)s"),
+    ];
     let errorOutput = "";
-    const ytdlp = spawn(mainCmd, cmdArgs);
+    const ytdlp = spawn(mainCmd, cmdArgs, { windowsHide: true });
     function handleProgressData(data) {
       const text = data.toString();
       errorOutput += text;
@@ -185,18 +183,18 @@ async function getVideoInfo(ytdlpCommand, url) {
       reject(new Error("yt-dlp command not set"));
       return;
     }
-    let mainCmd, cmdArgs;
-    if (ytdlpCommand.includes(" ")) {
-      const args = ytdlpCommand.split(" ");
-      mainCmd = args.shift();
-      cmdArgs = [...args, "--encoding", "utf-8", "-j", "--no-playlist", url];
-    } else {
-      mainCmd = ytdlpCommand;
-      cmdArgs = ["--encoding", "utf-8", "-j", "--no-playlist", url];
-    }
+    const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
+    const cmdArgs = [
+      ...baseArgs,
+      "--encoding",
+      "utf-8",
+      "-j",
+      "--no-playlist",
+      url,
+    ];
     let output = "";
     let errorOutput = "";
-    const ytdlp = spawn(mainCmd, cmdArgs);
+    const ytdlp = spawn(mainCmd, cmdArgs, { windowsHide: true });
     ytdlp.stdout.on("data", (data) => {
       output += data.toString();
     });
@@ -223,16 +221,12 @@ async function getVideoInfo(ytdlpCommand, url) {
   });
 }
 
-// Auto-download FFmpeg using Python script
-async function downloadFFmpeg(appDir, mainWindow) {
-  // ...copy logic from main.js, but use appDir and mainWindow as params...
-}
-
 module.exports = {
   checkYtDlp,
+  devYtDlpCandidates,
   checkSystemFFmpeg,
   checkFFmpeg,
+  setFfmpegLocation,
   downloadVideo,
   getVideoInfo,
-  downloadFFmpeg,
 };

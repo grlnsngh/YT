@@ -4,6 +4,7 @@
  */
 
 const { spawn } = require('child_process');
+const { splitCommand } = require('./command');
 
 /**
  * Get the size string for a given format (video+audio or single).
@@ -55,17 +56,10 @@ async function getSizeForFormat(ytdlpCommand, formatString, url) {
  */
 async function getSizeForFormatSingle(ytdlpCommand, formatString, url) {
   return new Promise((resolve) => {
-    let mainCmd, args;
-    if (ytdlpCommand.includes(' ')) {
-      const parts = ytdlpCommand.split(' ');
-      mainCmd = parts.shift();
-      args = [...parts, '-f', formatString, '--no-download', '--print', '%(filesize)d', '--print', '%(filesize_approx)d', url];
-    } else {
-      mainCmd = ytdlpCommand;
-      args = ['-f', formatString, '--no-download', '--print', '%(filesize)d', '--print', '%(filesize_approx)d', url];
-    }
+    const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
+    const args = [...baseArgs, '-f', formatString, '--no-download', '--print', '%(filesize)d', '--print', '%(filesize_approx)d', url];
     let output = '';
-    const proc = spawn(mainCmd, args);
+    const proc = spawn(mainCmd, args, { windowsHide: true });
     proc.stdout.on('data', (data) => {
       output += data.toString();
     });

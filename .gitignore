@@ -1,0 +1,7 @@
+node_modules
+dist
+build
+
+# Local copies of the downloaded tools (the app fetches its own on first launch)
+/yt-dlp.exe
+/ffmpeg.exe

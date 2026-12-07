@@ -368,6 +368,48 @@ select:focus-visible {
   font-weight: 600;
 }
 
+/* First-launch setup */
+.setup-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.setup-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.setup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.setup-actions .download-button {
+  width: auto;
+  padding: 0 24px;
+}
+
+.setup-actions .info-button {
+  height: 46px;
+}
+
+.progress-fill.indeterminate {
+  width: 35%;
+  animation: indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
 .processing-indicator {
   display: flex;
   align-items: center;

@@ -17,6 +17,7 @@ import DownloadPathSelector from "./components/DownloadPathSelector";
 import ProgressSection from "./components/ProgressSection";
 import StatusMessage from "./components/StatusMessage";
 import DownloadHistory from "./components/DownloadHistory";
+import SetupScreen from "./components/SetupScreen";
 
 function App() {
   const {
@@ -57,6 +58,25 @@ function App() {
 
   // Track post-processing state robustly
   const [isPostProcessing, setIsPostProcessing] = useState(false);
+
+  // First-launch setup (downloading yt-dlp / ffmpeg). `null` = not known yet.
+  const [setup, setSetup] = useState(null);
+
+  useEffect(() => {
+    if (!electronService.isAvailable()) return;
+    // Events sent before we started listening are lost, so ask for the
+    // current state as well as subscribing to changes.
+    electronService.getSetupState().then(setSetup).catch(() => {});
+    electronService.onSetupProgress(setSetup);
+    return () => electronService.offSetupProgress();
+  }, []);
+
+  // Outside Electron there is no setup step, so the app is simply "ready".
+  const setupStatus = electronService.isAvailable()
+    ? setup
+      ? setup.status
+      : "checking"
+    : "ready";
 
   useEffect(() => {
     // Check if electronAPI is available
@@ -272,7 +292,21 @@ function App() {
       </header>
 
       <main className="App-main">
+        {setupStatus === "checking" ? null : setupStatus !== "ready" ? (
+          <SetupScreen
+            setup={setup}
+            onRetry={() => electronService.retrySetup()}
+            onSkipFfmpeg={() => electronService.skipFfmpegSetup()}
+          />
+        ) : (
+        <>
         <div className="download-section">
+          {setup && setup.ffmpegMissing && (
+            <div className="status-message">
+              ffmpeg isn't installed, so 1440p and 4K videos will download as
+              separate video and audio files.
+            </div>
+          )}
           <URLInput
             url={url}
             onUrlChange={setUrl}
@@ -334,6 +368,8 @@ function App() {
           onClearHistory={handleClearHistory}
           onCopyUrl={handleCopyUrl}
         />
+        </>
+        )}
       </main>
 
       <footer className="App-footer">
