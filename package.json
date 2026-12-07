@@ -16,7 +16,7 @@
     "build": "npm run react-build && electron-builder --win",
     "pack": "npm run react-build && electron-builder --win --dir",
     "test": "node --test \"tests/*.test.js\"",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "node node_modules/electron/install.js && electron-builder install-app-deps"
   },
   "keywords": [
     "YouTube",
