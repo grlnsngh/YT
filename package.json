@@ -6,6 +6,7 @@
   "scripts": {
     "start": "electron .",
     "react-bg": "cross-env BROWSER=none react-scripts start",
+    "dev": "concurrently -k -s first -n react,electron \"npm run react-bg\" \"wait-on http://localhost:3000 && electron .\"",
     "react-build": "react-scripts build",
     "build": "npm run react-build && electron-builder",
     "postinstall": "electron-builder install-app-deps"

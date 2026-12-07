@@ -1,16 +1,16 @@
 import React from 'react';
 
-const FormatSelection = ({ 
-  availableFormats, 
-  selectedFormat, 
-  onFormatChange, 
-  isDownloading 
+const FormatSelection = ({
+  availableFormats,
+  selectedFormat,
+  onFormatChange,
+  isDownloading
 }) => {
   if (availableFormats.length === 0) return null;
 
   return (
     <div className="format-selection">
-      <label htmlFor="format-select">Choose format:</label>
+      <label htmlFor="format-select">Format</label>
       <select
         id="format-select"
         value={selectedFormat}

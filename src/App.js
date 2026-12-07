@@ -62,7 +62,7 @@ function App() {
     // Check if electronAPI is available
     if (!electronService.isAvailable()) {
       setStatus(
-        "⚠️ Electron API not detected. Make sure you are running this in Electron, not a web browser."
+        "Error: Electron API not detected. Make sure you are running this in Electron, not a web browser."
       );
       return;
     }
@@ -97,7 +97,7 @@ function App() {
       setIsDownloading(false);
       setIsPostProcessing(false);
       if (result.success) {
-        setStatus("✅ Download completed successfully!");
+        setStatus("Download complete.");
         clearURL(); // Auto-clear URL after successful download
         // Attach video title if available
         let historyEntry = { ...result };
@@ -129,7 +129,7 @@ function App() {
     setStatus((prev) =>
       prev && prev.trim()
         ? prev
-        : "✅ Ready! Enter a YouTube URL to get started."
+        : "Paste a YouTube link to get started."
     );
 
     // Cleanup: remove listeners on unmount or dependency change
@@ -190,7 +190,7 @@ function App() {
       const result = await electronService.getVideoInfo(url);
       if (result.success) {
         setVideoInfo(result); // Store all video info
-        setStatus("✅ Video information loaded successfully");
+        setStatus("Video details loaded.");
         // Formats will be set via the onFormatsReceived event listener
       } else {
         setStatus(`Error getting video info: ${result.error}`);
@@ -241,16 +241,34 @@ function App() {
   const progressValue = isPostProcessing ? 100 : progress;
 
   // Download button label
-  let downloadButtonLabel = "Download Video";
+  let downloadButtonLabel = "Download";
   if (isDownloading) {
-    downloadButtonLabel = isPostProcessing ? "Processing..." : "Downloading...";
+    downloadButtonLabel = isPostProcessing ? "Processing…" : "Downloading…";
   }
 
   return (
     <div className="App">
       <header className="App-header">
-        <h1>🎥 YouTube Video Downloader</h1>
-        <p>Free YouTube video downloader powered by yt-dlp</p>
+        <div className="brand">
+          <svg
+            className="brand-mark"
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect width="28" height="28" rx="7" fill="#d92f25" />
+            <path
+              d="M14 7.5v9m0 0-4-4m4 4 4-4M8.5 20h11"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <h1>Video Downloader</h1>
+        </div>
+        <span className="brand-sub">Powered by yt-dlp</span>
       </header>
 
       <main className="App-main">
@@ -289,27 +307,13 @@ function App() {
 
           {/* Show a clear processing indicator when in post-processing phase */}
           {isPostProcessing && (
-            <div
-              className="processing-indicator"
-              style={{
-                margin: "16px 0",
-                fontWeight: "bold",
-                color: "#f39c12",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              <div
-                className="processing-spinner"
-                style={{ marginRight: 8 }}
-              ></div>
-              Processing video... Please wait while we merge audio and video.
+            <div className="processing-indicator">
+              <div className="processing-spinner"></div>
+              Merging audio and video. This can take a moment.
             </div>
           )}
 
           {/* Show progress bar only during download, keep at 100% if processing */}
-          {console.log("downloadSpeed:", downloadSpeed)}
-          {console.log("eta:", eta)}
           {showProgressBar && (
             <ProgressSection
               isDownloading={isDownloading}
@@ -333,8 +337,7 @@ function App() {
       </main>
 
       <footer className="App-footer">
-        <p>Built with Electron + React + yt-dlp</p>
-        <p>⚠️ Please respect copyright laws and use responsibly</p>
+        <p>Only download content you have the rights to save.</p>
       </footer>
     </div>
   );

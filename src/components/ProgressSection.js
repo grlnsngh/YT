@@ -12,62 +12,50 @@ const ProgressSection = ({
 }) => {
   if (!isDownloading) return null;
 
-  const isProcessing =
-    status.includes("Processing") || status.includes("processing");
+  const isProcessing = status.toLowerCase().includes("processing");
+
+  if (isProcessing) {
+    return (
+      <div className="processing-indicator">
+        <div className="processing-spinner"></div>
+        {status}
+      </div>
+    );
+  }
+
+  const hasDownloaded = downloaded !== null && !isNaN(downloaded);
+  const hasTotal = total !== null && !isNaN(total) && total > 0;
 
   return (
     <div className="progress-section">
-      {isProcessing ? (
-        <div className="processing-loader">
-          <div className="loader-spinner"></div>
-          <div className="loader-dots">
-            <div className="loader-dot"></div>
-            <div className="loader-dot"></div>
-            <div className="loader-dot"></div>
-          </div>
-          <div className="processing-text">{status}</div>
-        </div>
-      ) : (
-        <>
-          <div className="progress-bar">
-            <div
-              className="progress-fill"
-              style={{ width: `${progress}%` }}
-            ></div>
-            <div className="progress-overlay">
-              <span className="progress-text">{progress.toFixed(1)}%</span>
-              {(downloaded !== null || total !== null) && (
-                <span
-                  className="progress-size"
-                  style={{ marginLeft: 12, fontSize: "0.95em", color: "#888" }}
-                >
-                  {downloaded !== null && !isNaN(downloaded)
-                    ? formatBytes(downloaded)
-                    : "0 B"}
-                  {" / "}
-                  {total !== null && !isNaN(total) && total > 0
-                    ? formatBytes(total)
-                    : "Unknown"}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="download-info">
-            <div className="download-status">{status}</div>
-            <div className="download-stats">
-              <span className="download-speed">
-                ⚡{" "}
-                {downloadSpeed > 0
-                  ? formatSpeed(downloadSpeed)
-                  : "Calculating..."}
-              </span>
-              <span className="download-eta">
-                ⏱️ {eta ? `${formatETA(eta)} remaining` : "Calculating..."}
-              </span>
-            </div>
-          </div>
-        </>
-      )}
+      <div className="download-status">{status}</div>
+      <div
+        className="progress-bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress)}
+      >
+        <div className="progress-fill" style={{ width: `${progress}%` }}></div>
+      </div>
+      <div className="progress-meta">
+        <span>
+          <span className="progress-percent">{progress.toFixed(1)}%</span>
+          {(hasDownloaded || hasTotal) && (
+            <>
+              {" · "}
+              {hasDownloaded ? formatBytes(downloaded) : "0 B"}
+              {" / "}
+              {hasTotal ? formatBytes(total) : "unknown size"}
+            </>
+          )}
+        </span>
+        <span>
+          {downloadSpeed > 0 ? formatSpeed(downloadSpeed) : "Calculating…"}
+          {" · "}
+          {eta ? `${formatETA(eta)} left` : "Calculating…"}
+        </span>
+      </div>
     </div>
   );
 };

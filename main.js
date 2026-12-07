@@ -17,8 +17,12 @@ let ytdlpCommand = null;
 function createWindow() {
   // Create the browser window.
   mainWindow = new BrowserWindow({
-    width: 1200,
+    width: 900,
     height: 800,
+    minWidth: 520,
+    minHeight: 560,
+    backgroundColor: "#0d0e10",
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       nodeIntegration: false,
@@ -33,8 +37,10 @@ function createWindow() {
   if (isDev) {
     // Load from React dev server
     mainWindow.loadURL("http://localhost:3000");
-    // Open DevTools in development
-    mainWindow.webContents.openDevTools();
+    // DevTools are opt-in: set OPEN_DEVTOOLS=1 (e.g. `$env:OPEN_DEVTOOLS=1; npm run dev`)
+    if (process.env.OPEN_DEVTOOLS === "1") {
+      mainWindow.webContents.openDevTools({ mode: "detach" });
+    }
 
     // Log when page loads
     mainWindow.webContents.once("did-finish-load", () => {

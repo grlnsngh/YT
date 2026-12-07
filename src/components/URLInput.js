@@ -1,12 +1,12 @@
 import React from 'react';
 
-const URLInput = ({ 
-  url, 
-  onUrlChange, 
-  onKeyPress, 
-  onGetInfo, 
-  isDownloading, 
-  isGettingInfo 
+const URLInput = ({
+  url,
+  onUrlChange,
+  onKeyPress,
+  onGetInfo,
+  isDownloading,
+  isGettingInfo
 }) => {
   return (
     <div className="input-group">
@@ -15,16 +15,19 @@ const URLInput = ({
         value={url}
         onChange={(e) => onUrlChange(e.target.value)}
         onKeyPress={onKeyPress}
-        placeholder="Enter YouTube URL here..."
+        placeholder="Paste a YouTube link"
         className="url-input"
         disabled={isDownloading}
+        spellCheck={false}
+        autoFocus
+        aria-label="YouTube URL"
       />
-      <button 
+      <button
         onClick={onGetInfo}
         disabled={isDownloading || isGettingInfo || !url.trim()}
         className="info-button"
       >
-        {isGettingInfo ? 'Getting Info...' : 'Get Info'}
+        {isGettingInfo ? 'Fetching…' : 'Get info'}
       </button>
     </div>
   );

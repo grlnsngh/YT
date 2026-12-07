@@ -92,6 +92,8 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
       mainCmd = args.shift();
       cmdArgs = [
         ...args,
+        "--encoding",
+        "utf-8",
         url,
         "-f",
         format,
@@ -101,6 +103,8 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow) {
     } else {
       mainCmd = ytdlpCommand;
       cmdArgs = [
+        "--encoding",
+        "utf-8",
         url,
         "-f",
         format,
@@ -185,10 +189,10 @@ async function getVideoInfo(ytdlpCommand, url) {
     if (ytdlpCommand.includes(" ")) {
       const args = ytdlpCommand.split(" ");
       mainCmd = args.shift();
-      cmdArgs = [...args, "-j", "--no-playlist", url];
+      cmdArgs = [...args, "--encoding", "utf-8", "-j", "--no-playlist", url];
     } else {
       mainCmd = ytdlpCommand;
-      cmdArgs = ["-j", "--no-playlist", url];
+      cmdArgs = ["--encoding", "utf-8", "-j", "--no-playlist", url];
     }
     let output = "";
     let errorOutput = "";

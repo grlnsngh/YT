@@ -1,21 +1,23 @@
 import React from 'react';
 
-const DownloadPathSelector = ({ 
-  downloadPath, 
-  onChooseFolder, 
-  isDownloading 
+const DownloadPathSelector = ({
+  downloadPath,
+  onChooseFolder,
+  isDownloading
 }) => {
   return (
     <div className="download-path-section">
-      <div className="download-location-label">Download Location:</div>
+      <div className="download-location-label">Save to</div>
       <div className="path-display">
-        <span className="path-text">{downloadPath}</span>
-        <button 
+        <span className="path-text" title={downloadPath}>
+          {downloadPath}
+        </span>
+        <button
           onClick={onChooseFolder}
           disabled={isDownloading}
           className="choose-folder-button"
         >
-          📁 Choose Folder
+          Change
         </button>
       </div>
     </div>
