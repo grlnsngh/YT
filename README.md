@@ -51,16 +51,19 @@ Before running this application, you need to install **yt-dlp** and **ffmpeg**:
    python install_ffmpeg.py
    ```
 
-3. **Start the React development server in background**:
+3. **Start the app** with one command:
 
    ```bash
-   npm run react-bg
+   npm run dev
    ```
 
-4. **Start the Electron app**:
-   ```bash
-   npm start
-   ```
+   On Windows you can also double-click **`start.bat`** (it runs `npm install` first if needed).
+
+   This starts the React dev server, waits until it is ready, then opens the Electron window. Closing the window stops everything.
+
+> DevTools are off by default. To open them (PowerShell): `$env:OPEN_DEVTOOLS=1; npm run dev`
+>
+> Prefer two terminals? `npm run react-bg` in one, then `npm start` in the other.
 
 ## 🎯 How to Use
 
@@ -133,6 +136,17 @@ This tool is for educational purposes only. Please respect YouTube's Terms of Se
 
 - Make sure yt-dlp is installed and accessible from command line
 - Try running `yt-dlp --version` in terminal to verify installation
+
+### "The following content is not available on this app" (or every video fails)
+
+- yt-dlp is out of date. YouTube changes often, so keep it current:
+  - Project copy: `.\yt-dlp.exe -U`
+  - pip copy: `python -m pip install -U yt-dlp`
+- The app uses `yt-dlp.exe` in the project folder first, then falls back to the one on your `PATH`, so update both if you have both.
+
+### Quality list shows "2160p" instead of a pixel height like "1620p"
+
+- Qualities are named the way YouTube names them (16:9-equivalent size). A widescreen 3840×1620 video is "2160p (4K)". For non-16:9 videos the real dimensions are shown next to the label.
 
 ### Download Fails
 
