@@ -13,7 +13,7 @@
     "react-bg": "cross-env BROWSER=none react-scripts start",
     "dev": "concurrently -k -s first -n react,electron \"npm run react-bg\" \"wait-on http://localhost:3000 && electron .\"",
     "react-build": "cross-env INLINE_RUNTIME_CHUNK=false react-scripts build",
-    "build": "npm run react-build && electron-builder --win",
+    "build": "npm run react-build && electron-builder --win --publish never",
     "pack": "npm run react-build && electron-builder --win --dir",
     "test": "node --test \"tests/*.test.js\"",
     "postinstall": "node node_modules/electron/install.js && electron-builder install-app-deps"
