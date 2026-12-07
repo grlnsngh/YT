@@ -8,6 +8,7 @@ const downloadService = require("./src/services/downloadService.js");
 const playlistService = require("./src/services/playlistService.js");
 const queueService = require("./src/services/queueService.js");
 const { createSetupController } = require("./src/services/setupController.js");
+const settings = require("./src/services/settings.js");
 
 // Lets Windows attribute notifications to the app (and group its taskbar icon).
 app.setAppUserModelId("com.grlnsngh.videodownloader");
@@ -124,6 +125,8 @@ function helpersFactory() {
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return; // another copy is already running
   security.configure({ isPackaged: app.isPackaged, appDir: __dirname });
+  // The saved Light / Dark / System choice, before the window is drawn.
+  nativeTheme.themeSource = settings.get("theme");
   createWindow();
 
   // Register IPC handlers up front: the UI asks for setup progress while the

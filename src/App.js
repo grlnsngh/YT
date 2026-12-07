@@ -7,8 +7,9 @@ import { useDownloader } from "./hooks/useDownloader";
 import { useDownloadHistory } from "./hooks/useDownloadHistory";
 import { usePlaylist } from "./hooks/usePlaylist";
 import { useQueue } from "./hooks/useQueue";
+import { useSettings } from "./hooks/useSettings";
 import { extractLinks, isOnlyLinks } from "./utils/links";
-import { presetForLabel } from "./utils/qualityOptions";
+import { presetForLabel, pickFormatForPreset } from "./utils/qualityOptions";
 import { parsePlaylistLink, playlistUrlFromId } from "./utils/playlistLink";
 
 // Services
@@ -25,6 +26,7 @@ import DownloadHistory from "./components/DownloadHistory";
 import SetupScreen from "./components/SetupScreen";
 import PlaylistPanel from "./components/PlaylistPanel";
 import QueuePanel from "./components/QueuePanel";
+import SettingsPage from "./components/SettingsPage";
 import DownloadResult from "./components/DownloadResult";
 import Skeleton from "./components/Skeleton";
 import Icon from "./components/Icons";
@@ -67,11 +69,16 @@ function App() {
   const { downloadHistory, addToHistory, clearHistory, copyToClipboard } =
     useDownloadHistory();
 
+  // Preferences (Settings page): default quality, subtitles, theme, ...
+  const { settings, languages, update: updateSetting } = useSettings();
+  const [view, setView] = useState("main"); // "main" or "settings"
+
   // Track post-processing state robustly
   const [isPostProcessing, setIsPostProcessing] = useState(false);
 
   // "Download a whole playlist" mode
   const playlist = usePlaylist({
+    defaultQuality: settings.defaultQuality,
     onFinished: (summary, info) => {
       if (summary.downloaded > 0 && info) {
         addToHistory({
@@ -91,6 +98,7 @@ function App() {
 
   // "Download several links, one after another" mode
   const queue = useQueue({
+    defaultQuality: settings.defaultQuality,
     onFinished: (summary) => {
       for (const r of summary.results || []) {
         if (r.ok) {
@@ -109,12 +117,12 @@ function App() {
       .then((info) => info && setAppVersion(info.version))
       .catch(() => {});
   }, []);
-  // "Also save subtitles" choice, remembered between launches.
-  const [saveSubtitles, setSaveSubtitles] = useState(() => localStorage.getItem("saveSubtitles") === "1");
-  const toggleSubtitles = (on) => {
-    setSaveSubtitles(on);
-    localStorage.setItem("saveSubtitles", on ? "1" : "0");
-  };
+  // "Also save subtitles": the tick here changes the saved default too.
+  const saveSubtitles = settings.saveSubtitles;
+  const toggleSubtitles = (on) => updateSetting("saveSubtitles", on);
+  const subtitleLanguageName = (
+    languages.find((l) => l.code === settings.subtitleLanguage) || { name: "English" }
+  ).name;
   // "New version available" banner; dismissing hides that version for good.
   const [update, setUpdate] = useState(null);
   useEffect(() => {
@@ -208,10 +216,9 @@ function App() {
 
     formats: (formats) => {
       setAvailableFormats(formats);
-      // Automatically select the first (best quality) format
-      if (formats.length > 0) {
-        setFormat(formats[0].id);
-      }
+      // Pre-select the card that matches the default quality from Settings
+      const chosen = pickFormatForPreset(formats, settings.defaultQuality);
+      if (chosen) setFormat(chosen);
     },
   };
 
@@ -437,7 +444,7 @@ function App() {
   // Ctrl+V anywhere on the page (or in the link box) with a web link on the
   // clipboard loads it straight away. Other text boxes are left alone.
   const latest = useRef({});
-  latest.current = { busy, isGettingInfo, handleGetInfo };
+  latest.current = { busy, isGettingInfo, handleGetInfo, view };
   useEffect(() => {
     const onPaste = (e) => {
       const el = e.target;
@@ -448,14 +455,27 @@ function App() {
       const text = ((e.clipboardData && e.clipboardData.getData("text")) || "").trim();
       // One or more links and nothing else (not a sentence that mentions a link).
       if (!isOnlyLinks(text) || text.length > 20000) return;
-      const { busy: isBusy, isGettingInfo: isLoading, handleGetInfo: load } = latest.current;
-      if (isBusy || isLoading) return;
+      const { busy: isBusy, isGettingInfo: isLoading, handleGetInfo: load, view: currentView } = latest.current;
+      if (isBusy || isLoading || currentView === "settings") return;
       e.preventDefault();
       if (extractLinks(text).length === 1) setUrl(text);
       load(text);
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
+  }, []);
+
+  // Esc leaves Settings; Ctrl+, opens or closes it.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") setView((v) => (v === "settings" ? "main" : v));
+      else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+        e.preventDefault();
+        setView((v) => (v === "settings" ? "main" : "settings"));
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   // The size the Download button promises, from the selected quality
@@ -482,7 +502,7 @@ function App() {
         <Icon name="check" size={12} strokeWidth={3} />
       </span>
       <span className="option-text">
-        Also save English subtitles <small>(.srt file, when the video has them)</small>
+        Also save {subtitleLanguageName} subtitles <small>(.srt file, when the video has them)</small>
       </span>
     </label>
   );
@@ -517,6 +537,18 @@ function App() {
           </svg>
           <span className="brand-name">Video Downloader</span>
         </div>
+        {setupStatus === "ready" && (
+          <button
+            type="button"
+            className={`icon-button app-bar-button${view === "settings" ? " active" : ""}`}
+            onClick={() => setView((v) => (v === "settings" ? "main" : "settings"))}
+            aria-label="Settings"
+            aria-pressed={view === "settings"}
+            title="Settings (Ctrl+,)"
+          >
+            <Icon name="gear" size={18} />
+          </button>
+        )}
       </header>
 
       <main className="App-main">
@@ -525,6 +557,17 @@ function App() {
             setup={setup}
             onRetry={() => electronService.retrySetup()}
             onSkipFfmpeg={() => electronService.skipFfmpegSetup()}
+          />
+        ) : view === "settings" ? (
+          <SettingsPage
+            settings={settings}
+            languages={languages}
+            update={updateSetting}
+            downloadPath={downloadPath}
+            onChooseFolder={handleChooseFolder}
+            busy={busy || isGettingInfo}
+            version={appVersion}
+            onBack={() => setView("main")}
           />
         ) : (
           <>

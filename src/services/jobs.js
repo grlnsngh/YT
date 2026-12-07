@@ -53,6 +53,7 @@ function setTaskbarProgress(win, fraction) {
 // A Windows toast, only when the user isn't looking at the app.
 function notify(win, title, body) {
   try {
+    if (!require("./settings").get("notifications")) return;
     const { Notification } = require("electron");
     if (!Notification.isSupported()) return;
     if (alive(win) && win.isFocused()) return;

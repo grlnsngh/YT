@@ -9,9 +9,11 @@ const IDLE_CURRENT = { position: 0, total: 0, url: '', progress: 0, speed: null,
 //
 // onFinished(summary) is called once when a run ends (finished, partly failed
 // or cancelled).
-export const useQueue = ({ onFinished } = {}) => {
+export const useQueue = ({ onFinished, defaultQuality = 'best' } = {}) => {
   const [items, setItems] = useState([]);
-  const [quality, setQuality] = useState('best');
+  // Follows the default from Settings until the user picks something else here.
+  const [chosenQuality, setQuality] = useState(null);
+  const quality = chosenQuality || defaultQuality;
   const [isDownloading, setIsDownloading] = useState(false);
   const [current, setCurrent] = useState(IDLE_CURRENT);
   const [result, setResult] = useState(null);
@@ -110,6 +112,7 @@ export const useQueue = ({ onFinished } = {}) => {
     setItems([]);
     setResult(null);
     setCurrent(IDLE_CURRENT);
+    setQuality(null);
   };
 
   return {

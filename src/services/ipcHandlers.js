@@ -4,10 +4,11 @@
 // Every handler goes through security.handle(), which refuses callers that are
 // not the app's own window.
 
-const { app, clipboard, dialog, shell } = require('electron');
+const { app, clipboard, dialog, nativeTheme, shell } = require('electron');
 const fs = require('fs');
 const { handle } = require('./security');
 const { checkForUpdate } = require('./updateCheck');
+const settings = require('./settings');
 const { setCustomDownloadPath, describeDownloadDir, getCurrentDownloadDir } = require('./utils');
 const {
   getSizeForFormat,
@@ -92,6 +93,20 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
       return true;
     }
     return false;
+  });
+
+  // --- Settings ----------------------------------------------------------
+  // Every value is validated in settings.js; the page can only change known keys.
+  handle('get-settings', async () => ({
+    settings: settings.getAll(),
+    subtitleLanguages: settings.SUBTITLE_LANGUAGES.map(([code, name]) => ({ code, name })),
+  }));
+
+  handle('set-setting', async (event, key, value) => {
+    const result = settings.set(String(key), value);
+    // The theme takes effect straight away (also moves the window's title bar).
+    if (result.success && key === 'theme') nativeTheme.themeSource = result.settings.theme;
+    return result;
   });
 
   // --- Queue (several links, one after another) ---------------------------
@@ -249,6 +264,11 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
   // "Download" opens is remembered here, so the UI never supplies a URL.
   let updatePage = null;
   handle('check-for-update', async () => {
+    // Off in Settings: don't contact GitHub at all.
+    if (!settings.get('checkForUpdates')) {
+      updatePage = null;
+      return { available: false };
+    }
     const result = await checkForUpdate(app.getVersion());
     updatePage = result.available ? result.url : null;
     return { available: result.available, version: result.version };

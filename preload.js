@@ -37,6 +37,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openUpdatePage: () => ipcRenderer.invoke('open-update-page'),
   readClipboard: () => ipcRenderer.invoke('read-clipboard'),
 
+  // Preferences
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
+
   // Download folder
   getDownloadDir: () => ipcRenderer.invoke('get-download-dir'),
   chooseDownloadFolder: () => ipcRenderer.invoke('choose-download-folder'),

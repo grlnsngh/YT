@@ -18,6 +18,7 @@ const {
 const { friendlyError } = require("./errors");
 const { killProcessTree } = require("./process");
 const jobs = require("./jobs");
+const settings = require("./settings");
 
 // Folder holding ffmpeg.exe, passed to yt-dlp so it can merge video + audio.
 // Null means "let yt-dlp find ffmpeg itself" (e.g. one on PATH).
@@ -109,15 +110,16 @@ function formatArgs(format) {
   return ["-f", format];
 }
 
-// English subtitles saved as .srt beside the video (manual ones when they
-// exist, otherwise YouTube's automatic captions). A failed subtitle fetch is
-// only a warning for yt-dlp, so it never fails the video itself.
-function subtitleArgs() {
+// Subtitles in the language chosen in Settings (English by default), saved as
+// .srt beside the video: manual ones when they exist, otherwise YouTube's
+// automatic captions. A failed subtitle fetch is only a warning for yt-dlp, so
+// it never fails the video itself.
+function subtitleArgs(language = settings.get("subtitleLanguage")) {
   return [
     "--write-subs",
     "--write-auto-subs",
     "--sub-langs",
-    "en,en-US,en-GB",
+    settings.subtitleLangPattern(language),
     ...(ffmpegLocation ? ["--convert-subs", "srt"] : []),
   ];
 }
@@ -386,6 +388,7 @@ module.exports = {
   setFfmpegLocation,
   downloadVideo,
   startSingleDownload,
+  subtitleArgs,
   cancelSingleDownload,
   getLastDownloadedFile,
   getVideoInfo,

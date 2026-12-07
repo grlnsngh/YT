@@ -5,6 +5,7 @@
 const path = require('node:path');
 const fs = require('fs');
 const os = require('os');
+const settingsFile = require('./settingsFile');
 
 // Use config or env for download dir
 const config = require('../config.json');
@@ -12,39 +13,19 @@ const config = require('../config.json');
 let customDownloadPath = null;
 let settingsLoaded = false;
 
-// The app's per-user data folder (settings live here). YTDL_SETTINGS_DIR lets
-// tests keep clear of the real one.
-function getSettingsDir() {
-  if (process.env.YTDL_SETTINGS_DIR) return process.env.YTDL_SETTINGS_DIR;
-  const { app } = require('electron');
-  return app.getPath('userData');
-}
-
-const settingsFile = () => path.join(getSettingsDir(), 'settings.json');
-
+// The folder the user chose is kept in settings.json next to the preferences
+// (settings.js owns those; each module only touches its own keys).
 function loadSettingsOnce() {
   if (settingsLoaded) return;
   settingsLoaded = true;
-  try {
-    const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
-    if (saved && typeof saved.downloadDir === 'string' && saved.downloadDir) {
-      customDownloadPath = saved.downloadDir;
-    }
-  } catch {
-    // no settings yet, or unreadable: start from defaults
+  const saved = settingsFile.readAll();
+  if (typeof saved.downloadDir === 'string' && saved.downloadDir) {
+    customDownloadPath = saved.downloadDir;
   }
 }
 
 function saveSettings() {
-  try {
-    fs.mkdirSync(getSettingsDir(), { recursive: true });
-    fs.writeFileSync(
-      settingsFile(),
-      JSON.stringify({ downloadDir: customDownloadPath || null }, null, 2)
-    );
-  } catch {
-    // failing to remember a preference must never break a download
-  }
+  settingsFile.update({ downloadDir: customDownloadPath || null });
 }
 
 function getDownloadsDir() {

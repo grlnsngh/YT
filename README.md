@@ -27,7 +27,8 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 - **Download whole playlists**: pick the videos and a quality, and they're saved in order into a folder named after the playlist
 - **Queue several links**: paste a few links at once (or use **Add to queue**) and they download one after another at the quality you choose, so you can walk away
 - Cancel any download, and jump straight to the finished file with **Show in folder**
-- Remembers your download folder and your history between launches
+- A **Settings** page (the gear in the title bar): default quality, subtitle language, light or dark theme, notifications, and the update check
+- Remembers your download folder, your settings and your history between launches
 - Plain-English error messages ("This video is private", "Your disk is full"), not raw logs
 - Installs per user (no admin rights) and sets up its own tools on first launch
 - Keeps yt-dlp up to date automatically, because YouTube changes often, and tells you when a new version of the app is out
@@ -59,6 +60,19 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 4. **Pick a quality** card, or choose _MP3_ for audio only. For videos you can tick **Also save English subtitles**
 5. **Click "Download"**. Click **Cancel** to stop it. When it finishes, **Show in folder** reveals the file
 6. Files are saved to `Downloads\YT-Downloads` unless you choose another folder with **Change**; the app remembers your choice
+
+### Settings
+
+Click the gear in the title bar (or press **Ctrl+,**; **Esc** goes back). Changes are saved as you make them.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="The Settings page: download folder, default quality, subtitle language, theme, notifications and updates" width="450">
+</p>
+
+- **Default quality**: the quality card picked for you when a video loads, and the starting quality for playlists and the queue. "Up to 1080p" picks the best card at or below 1080p.
+- **Subtitle language**: which language the optional `.srt` file is in (16 to choose from). **Save subtitles with videos** ticks the box by default; you can still change it per video.
+- **Theme**: System, Light or Dark.
+- **Notifications and updates**: turn off the "download finished" notification, or the check for a newer version (when off, the app doesn't contact GitHub at all).
 
 ### Downloading a playlist
 
@@ -135,6 +149,7 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
         ├── ipcHandlers.js     # Messages between the UI and main process
         ├── security.js        # Only the app's own page may navigate or call in
         ├── errors.js          # Turns yt-dlp output into plain-English messages
+        ├── settings.js        # Saved preferences (checked before they are kept)
         ├── updateCheck.js     # Tells you when a newer release is available
         ├── jobs.js            # Keep-awake, taskbar progress, notifications
         ├── url.js, command.js, process.js   # Link checks, safe paths, stopping downloads

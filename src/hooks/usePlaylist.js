@@ -6,11 +6,13 @@ const IDLE_CURRENT = { position: 0, total: 0, title: '', progress: 0, speed: nul
 
 // onFinished(summary, info) is called once when a playlist download ends
 // (completed, partly failed, or cancelled).
-export const usePlaylist = ({ onFinished } = {}) => {
+export const usePlaylist = ({ onFinished, defaultQuality = 'best' } = {}) => {
   const [info, setInfo] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
-  const [quality, setQuality] = useState('best');
+  // Follows the default from Settings until the user picks something else here.
+  const [chosenQuality, setQuality] = useState(null);
+  const quality = chosenQuality || defaultQuality;
   const [isDownloading, setIsDownloading] = useState(false);
   const [current, setCurrent] = useState(IDLE_CURRENT);
   const [doneCount, setDoneCount] = useState(0);

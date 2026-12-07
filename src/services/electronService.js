@@ -95,6 +95,17 @@ class ElectronService {
     this.api.removeAllListeners('playlist-complete');
   }
 
+  // --- Settings ---
+  async getSettings() {
+    if (!this.isAvailable()) return null;
+    return await this.api.getSettings();
+  }
+
+  async setSetting(key, value) {
+    if (!this.isAvailable()) return { success: false, error: 'Electron API not available' };
+    return await this.api.setSetting(key, value);
+  }
+
   // --- Queue ---
   async downloadQueue(payload) {
     if (!this.isAvailable()) throw new Error('Electron API not available');
