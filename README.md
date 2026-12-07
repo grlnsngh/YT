@@ -1,126 +1,117 @@
-# YouTube Video Downloader
+# Video Downloader
 
-A free, open-source YouTube video downloader built with Electron, React, and yt-dlp.
+A free, open-source desktop app for downloading YouTube videos and audio, built with Electron, React and [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+
+### ⬇️ [Download the Windows installer](https://github.com/grlnsngh/YT/releases/latest)
+
+Run the installer, open the app, paste a link. No Node.js, Python or command line needed. The app sets itself up on first launch.
 
 ## 🚀 Features
 
-- Download YouTube videos in various formats and qualities
-- Audio-only downloads
-- Real-time download progress
-- Download history tracking
-- Clean, modern React UI
-- Windows installer; first launch sets itself up (no manual installs)
+- Download videos in the quality you choose, up to 4K, or audio only
+- Shows the video's title, thumbnail, channel and the file size of each quality before you download
+- Real-time progress with speed and time remaining
+- Download history with one-click copy of the link
+- Choose where files are saved
+- Installs per user (no admin rights) and sets up its own tools on first launch
+- Keeps yt-dlp up to date automatically, because YouTube changes often
 
 ## 💾 Installing (Windows)
 
-Download `Video-Downloader-Setup-<version>.exe` from the project's GitHub Releases page and run it. No admin rights are needed.
+1. Open the [latest release](https://github.com/grlnsngh/YT/releases/latest) and download `Video-Downloader-Setup-<version>.exe`.
+2. Run it. Windows may show a SmartScreen warning because the installer isn't code-signed: choose **More info → Run anyway**.
+3. Open **Video Downloader**. On the first launch it downloads the two tools it relies on, with a progress bar:
 
-The first time you open the app it downloads the two tools it relies on, with a progress bar:
+| Tool       | Size    | Purpose                                     |
+| ---------- | ------- | ------------------------------------------- |
+| **yt-dlp** | ~23 MB  | Fetches videos from YouTube                 |
+| **ffmpeg** | ~114 MB | Joins video and audio for HD / 4K downloads |
 
-| Tool       | Size    | Purpose                                         |
-| ---------- | ------- | ----------------------------------------------- |
-| **yt-dlp** | ~23 MB  | Fetches videos from YouTube                     |
-| **ffmpeg** | ~114 MB | Joins video and audio for HD / 4K downloads     |
-
-- Both are checked against the publisher's SHA-256 checksum before use.
-- They are stored per-user in `%APPDATA%\Video Downloader\tools`, so uninstalling the app doesn't leave them in Program Files.
-- yt-dlp updates itself each time the app starts, because YouTube changes often enough to break old versions.
+- This needs an internet connection and only happens once.
+- Both downloads are checked against the publisher's SHA-256 checksum before they are used.
+- They are stored per user in `%APPDATA%\Video Downloader\tools`.
 - If ffmpeg can't be downloaded you can continue without it, but 1440p and 4K videos then arrive as separate video and audio files.
 
-> The installer is not code-signed, so Windows SmartScreen may show an "unknown publisher" warning. Choose **More info → Run anyway**.
-
-## 📋 Running from source
-
-You need [Node.js](https://nodejs.org/) (18 or newer). You do **not** need to install yt-dlp or ffmpeg yourself: if the app can't find them it downloads its own copies on first launch, exactly like the installed version.
-
-If you already have them, the app uses these when running from source (in this order): a `yt-dlp.exe` / `ffmpeg.exe` next to `main.js`, then anything on your `PATH`. The Python scripts `install_yt_dlp.py` and `install_ffmpeg.py` are still there if you'd rather place them manually.
-
-## 🏃‍♂️ Running the Application
-
-1. **Install dependencies**:
-
-   ```bash
-   npm install
-   ```
-
-2. **Start the app** with one command:
-
-   ```bash
-   npm run dev
-   ```
-
-   On Windows you can also double-click **`start.bat`** (it runs `npm install` first if needed).
-
-   This starts the React dev server, waits until it is ready, then opens the Electron window. Closing the window stops everything.
-
-> DevTools are off by default. To open them (PowerShell): `$env:OPEN_DEVTOOLS=1; npm run dev`
->
-> Prefer two terminals? `npm run react-bg` in one, then `npm start` in the other.
+**Uninstalling:** remove the app from Windows **Settings → Apps**. The downloaded tools stay in `%APPDATA%\Video Downloader`; delete that folder too if you want them gone (~140 MB).
 
 ## 🎯 How to Use
 
-1. **Launch the application**
-2. **Paste a YouTube URL** in the input field
-3. **Click "Get Info"** to see available formats (optional)
-4. **Select your preferred format** from the dropdown
-5. **Click "Download Video"** to start downloading
-6. **Videos are saved** to `~/Downloads/YT-Downloads/`
+1. **Open the app** (the first time, wait for setup to finish)
+2. **Paste a YouTube link**
+3. **Click "Get info"** to see the title, thumbnail and the available qualities with their sizes
+4. **Pick a format** from the dropdown, or choose _Audio only_
+5. **Click "Download"**. Use **Change** beside "Save to" to pick another folder
+6. Files are saved to `Downloads\YT-Downloads` unless you choose otherwise
 
-## 📁 Project Structure
+## 🧑‍💻 Running from source
 
-```
-youtube-downloader-electron/
-├── main.js           # Electron main process
-├── preload.js        # Preload script for secure IPC
-├── package.json      # Dependencies and scripts
-├── src/              # React application
-│   ├── App.js        # Main React component
-│   ├── App.css       # Styling
-│   ├── index.js      # React entry point
-│   └── index.css     # Global styles
-└── public/           # Static assets
-    └── index.html    # HTML template
+You need [Node.js](https://nodejs.org/) 18 or newer.
+
+```bash
+npm install
+npm run dev
 ```
 
-## 🛠️ Architecture
+On Windows you can double-click **`start.bat`** instead. It runs `npm install` first if needed, starts the React dev server, waits until it is ready, then opens the Electron window. Closing the window stops everything.
 
-```
-Electron (Main Process)
-│
-├── Uses Node.js to run yt-dlp subprocess
-├── Handles file system operations
-├── Manages download progress
-│
-└── Loads React UI (Renderer Process)
-    ├── URL input and validation
-    ├── Format selection
-    ├── Progress display
-    └── Download history
-```
+- You do **not** need to install yt-dlp or ffmpeg yourself. When running from source the app looks for them in this order: its own downloaded copy, then `yt-dlp.exe` / `ffmpeg.exe` next to `main.js`, then your `PATH`. If none are found it downloads them, exactly like the installed version.
+- DevTools are off by default. To open them (PowerShell): `$env:OPEN_DEVTOOLS=1; npm run dev`
+- Prefer two terminals? Run `npm run react-bg` in one and `npm start` in the other.
 
-## ⚡ Building for Distribution
+## ⚡ Building the installer
 
 ```bash
 npm run build
 ```
 
-This compiles the UI and produces a Windows installer, `dist/Video-Downloader-Setup-<version>.exe`. The installer does **not** contain yt-dlp or ffmpeg (the app downloads them on first launch), so it stays small.
+This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (Windows, x64). The installer does **not** contain yt-dlp or ffmpeg, so it stays small (~77 MB).
 
-For a quick test without making an installer, `npm run pack` produces an unpacked app in `dist/win-unpacked/` that you can run directly.
+`npm run pack` makes an unpacked app in `dist/win-unpacked/` for quick testing without building an installer.
 
-**Publishing a release:** bump `version` in `package.json`, run `npm run build`, then attach the `.exe` from `dist/` to a new [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+**Publishing a release:** bump `version` in `package.json`, run `npm run build`, then create a GitHub Release and attach the `.exe` from `dist/`.
 
-## 🔧 Configuration
+## 📁 Project Structure
 
-Downloads are saved to: `~/Downloads/YT-Downloads/`
+```
+├── main.js                     # Electron main process
+├── preload.js                  # Secure bridge between main and UI
+├── start.bat                   # One-click launcher for development
+├── package.json               # Scripts and installer (electron-builder) config
+├── public/                     # HTML template
+└── src/
+    ├── App.js, App.css        # Main React component and styling
+    ├── components/            # URL input, video card, format picker, progress,
+    │                          #   history, first-launch SetupScreen
+    ├── hooks/                 # Download state and history
+    ├── utils/                 # Formatting and status-message helpers
+    └── services/              # Runs in the Electron main process
+        ├── toolManager.js     # Downloads + verifies yt-dlp and ffmpeg
+        ├── setupController.js # First-launch setup, progress, yt-dlp auto-update
+        ├── downloadService.js # Runs yt-dlp for info and downloads
+        ├── formatHelpers.js   # File-size estimates per quality
+        ├── ipcHandlers.js     # Messages between the UI and main process
+        ├── command.js         # Safely handles tool paths containing spaces
+        └── utils.js           # Download folder handling
+```
 
-You can modify the download location in `main.js` by changing the `downloadsDir` variable.
+## 🛠️ How it works
 
-## 📝 Supported Formats
+```
+Electron main process
+│
+├── setupController / toolManager   finds yt-dlp + ffmpeg, downloads them if missing
+├── downloadService                 runs yt-dlp as a child process
+├── ipcHandlers                     talks to the UI
+│
+└── React UI (renderer)
+    ├── Setup screen (first launch)
+    ├── URL input and video details
+    ├── Format selection
+    ├── Progress display
+    └── Download history
+```
 
-- **Video**: MP4, WebM, MKV, etc.
-- **Audio**: MP3, M4A, OGG, etc.
-- **Quality**: 4K, 1080p, 720p, 480p, etc.
+Qualities are named the way YouTube names them (16:9-equivalent size). A widescreen 3840×1620 video is listed as **2160p (4K)**, and the real dimensions are shown next to the label for non-16:9 videos.
 
 ## ⚠️ Legal Notice
 
@@ -128,34 +119,31 @@ This tool is for educational purposes only. Please respect YouTube's Terms of Se
 
 ## 🐛 Troubleshooting
 
+### Windows says "unknown publisher" or blocks the installer
+
+The installer isn't code-signed. Choose **More info → Run anyway**. If your antivirus quarantines it, you can build it yourself from source (see above).
+
 ### Setup fails on first launch
 
 - The app needs internet access to download yt-dlp and ffmpeg. Check your connection (or proxy/firewall) and choose **Try again**.
-- If ffmpeg alone can't be downloaded, choose **Continue without ffmpeg**. Everything still works, but 1440p and 4K videos download as separate video and audio files.
-- If security software quarantines `yt-dlp.exe`, allow it, or delete `%APPDATA%\Video Downloader\tools` and reopen the app.
+- If only ffmpeg can't be downloaded, choose **Continue without ffmpeg**. Everything still works, but 1440p and 4K videos download as separate video and audio files.
+- If security software quarantines `yt-dlp.exe`, allow it, or delete `%APPDATA%\Video Downloader\tools` and reopen the app to download a fresh copy.
 
 ### "The following content is not available on this app" (or every video fails)
 
-- yt-dlp is out of date. YouTube changes often, so keep it current:
-  - Project copy: `.\yt-dlp.exe -U`
-  - pip copy: `python -m pip install -U yt-dlp`
-- The app uses `yt-dlp.exe` in the project folder first, then falls back to the one on your `PATH`, so update both if you have both.
+yt-dlp is out of date. The installed app updates it every time it starts, so closing and reopening it usually fixes this. If it persists, delete `%APPDATA%\Video Downloader\tools` and reopen the app.
 
-### Quality list shows "2160p" instead of a pixel height like "1620p"
+When running from source with your own copy of yt-dlp, update it yourself: `.\yt-dlp.exe -U` or `python -m pip install -U yt-dlp`.
 
-- Qualities are named the way YouTube names them (16:9-equivalent size). A widescreen 3840×1620 video is "2160p (4K)". For non-16:9 videos the real dimensions are shown next to the label.
+### Download fails
 
-### Download Fails
+- Check that the YouTube URL is valid
+- Some videos are restricted, private or age-gated
+- Try a different format
 
-- Check if the YouTube URL is valid
-- Some videos may be restricted or require authentication
-- Try different format options
+### Large files take a long time
 
-### Performance Issues
-
-- Large video files may take time to download
-- Check your internet connection
-- Close other bandwidth-intensive applications
+4K downloads can be several hundred MB. Check your connection and close other bandwidth-heavy apps.
 
 ## 🤝 Contributing
 
@@ -170,6 +158,7 @@ MIT License - feel free to use and modify as needed.
 
 ## 🙏 Acknowledgments
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) - The powerful YouTube downloader
-- [Electron](https://www.electronjs.org/) - Cross-platform desktop apps
-- [React](https://reactjs.org/) - User interface library
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) - the downloader doing the heavy lifting
+- [FFmpeg](https://ffmpeg.org/) - merges video and audio (Windows builds by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/))
+- [Electron](https://www.electronjs.org/) - cross-platform desktop apps
+- [React](https://reactjs.org/) - user interface library
