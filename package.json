@@ -1,7 +1,7 @@
 {
   "name": "youtube-downloader-electron",
   "productName": "Video Downloader",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Free Windows app for downloading videos, playlists and audio. Built with Electron, React and yt-dlp.",
   "repository": {
     "type": "git",
