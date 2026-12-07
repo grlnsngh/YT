@@ -7,6 +7,7 @@
 const { app, clipboard, dialog, shell } = require('electron');
 const fs = require('fs');
 const { handle } = require('./security');
+const { checkForUpdate } = require('./updateCheck');
 const { setCustomDownloadPath, describeDownloadDir, getCurrentDownloadDir } = require('./utils');
 const {
   getSizeForFormat,
@@ -190,6 +191,20 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
 
   // --- App ---------------------------------------------------------------
   handle('get-app-info', async () => ({ version: app.getVersion() }));
+
+  // Asks GitHub once per launch whether a newer release exists. The page that
+  // "Download" opens is remembered here, so the UI never supplies a URL.
+  let updatePage = null;
+  handle('check-for-update', async () => {
+    const result = await checkForUpdate(app.getVersion());
+    updatePage = result.available ? result.url : null;
+    return { available: result.available, version: result.version };
+  });
+  handle('open-update-page', async () => {
+    if (!updatePage) return false;
+    await shell.openExternal(updatePage);
+    return true;
+  });
 
   // The "Paste" button: read the clipboard in the main process, so the page
   // never needs a clipboard-read permission. Only plain text, only on request.

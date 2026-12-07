@@ -35,6 +35,16 @@ class ElectronService {
     return await this.api.getAppInfo();
   }
 
+  async checkForUpdate() {
+    if (!this.isAvailable()) return { available: false };
+    return await this.api.checkForUpdate();
+  }
+
+  async openUpdatePage() {
+    if (!this.isAvailable()) return false;
+    return await this.api.openUpdatePage();
+  }
+
   async readClipboard() {
     if (!this.isAvailable()) return '';
     return await this.api.readClipboard();

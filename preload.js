@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // App
   getAppInfo: () => ipcRenderer.invoke('get-app-info'),
+  checkForUpdate: () => ipcRenderer.invoke('check-for-update'),
+  openUpdatePage: () => ipcRenderer.invoke('open-update-page'),
   readClipboard: () => ipcRenderer.invoke('read-clipboard'),
 
   // Download folder

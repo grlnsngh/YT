@@ -1,0 +1,37 @@
+# Builds the Windows installer when a version tag (v1.2.3) is pushed and
+# attaches it to a GitHub release, together with its SHA-256 checksum.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem dist -Filter '*Setup*.exe' | Select-Object -First 1
+          $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($f.Name)" | Out-File -Encoding ascii "$($f.FullName).sha256"
+          "INSTALLER=$($f.FullName)" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" "$env:INSTALLER" "$env:INSTALLER.sha256" `
+            --title "Video Downloader ${{ github.ref_name }}" --generate-notes

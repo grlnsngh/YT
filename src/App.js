@@ -93,6 +93,16 @@ function App() {
       .then((info) => info && setAppVersion(info.version))
       .catch(() => {});
   }, []);
+  // "New version available" banner; dismissing hides that version for good.
+  const [update, setUpdate] = useState(null);
+  useEffect(() => {
+    electronService
+      .checkForUpdate()
+      .then((r) => {
+        if (r && r.available && localStorage.getItem("dismissedUpdate") !== r.version) setUpdate(r);
+      })
+      .catch(() => {});
+  }, []);
   // When a single video's link also carries a playlist, we offer to open it.
   const [offeredPlaylistUrl, setOfferedPlaylistUrl] = useState(null);
   // Anything that should lock the URL box and folder picker.
@@ -424,6 +434,32 @@ function App() {
             />
 
             {!hasContent && <FeatureRow />}
+
+            {update && (
+              <div className="status-message update-banner">
+                <Icon name="download" size={18} className="status-icon" />
+                <div className="status-body">
+                  <strong>Version {update.version} is available</strong>
+                  <span>You have {appVersion || "an older version"}. The new release has the latest fixes.</span>
+                </div>
+                <div className="update-actions">
+                  <button type="button" className="info-button" onClick={() => electronService.openUpdatePage()}>
+                    Get it
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Dismiss"
+                    onClick={() => {
+                      localStorage.setItem("dismissedUpdate", update.version);
+                      setUpdate(null);
+                    }}
+                  >
+                    <Icon name="x" size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {setup && setup.ffmpegMissing && (
               <div className="status-message notice">
