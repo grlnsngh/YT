@@ -3,11 +3,20 @@
 
 const path = require("node:path");
 const { spawn } = require("child_process");
+const { StringDecoder } = require("node:string_decoder");
 const fs = require("fs");
-const os = require("os");
 const { getCurrentDownloadDir } = require("./utils");
 const { splitCommand } = require("./command");
-const { isPlaylistOnlyUrl, PLAYLIST_MESSAGE } = require("./url");
+const {
+  isPlaylistOnlyUrl,
+  PLAYLIST_MESSAGE,
+  INVALID_URL_MESSAGE,
+  normalizeMediaUrl,
+  isSafeFormat,
+} = require("./url");
+const { friendlyError } = require("./errors");
+const { killProcessTree } = require("./process");
+const jobs = require("./jobs");
 
 // Folder holding ffmpeg.exe, passed to yt-dlp so it can merge video + audio.
 // Null means "let yt-dlp find ffmpeg itself" (e.g. one on PATH).
@@ -57,17 +66,6 @@ async function checkYtDlp(possibleCommands) {
   });
 }
 
-// Check if system FFmpeg is available (synchronous)
-function checkSystemFFmpeg() {
-  try {
-    const { execSync } = require("child_process");
-    execSync("ffmpeg -version", { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // Check if FFmpeg is available (async). `managedDir` is the folder the app
 // downloads ffmpeg into; `devDir` (optional) is a project folder to also check
 // when running from source. Falls back to ffmpeg on PATH.
@@ -91,20 +89,42 @@ async function checkFFmpeg(managedDir, devDir) {
   });
 }
 
+const canSend = (win) => win && !win.isDestroyed();
+
+// Lines in yt-dlp's output that name the file being written.
+const FILE_LINES = [
+  { re: /\[Merger\] Merging formats into "(.+)"/, final: true },
+  { re: /\[ExtractAudio\] Destination: (.+)/, final: true },
+  { re: /\[download\] Destination: (.+)/, final: false },
+  { re: /\[download\] (.+) has already been downloaded/, final: false },
+];
+
 // Download video using yt-dlp.
 // `opts` (all optional) lets other features reuse this, e.g. playlist downloads:
 //   outputTemplate  - full yt-dlp -o template (default: <download dir>/%(title)s.%(ext)s)
 //   progressChannel - IPC channel for progress events (default "download-progress")
 //   onProcess(proc) - receives the child process so the caller can cancel it
 //   isCancelled()   - when true at exit, resolves { success:false, cancelled:true }
+//   onProgress(pct) - called with the download percentage (0-100)
+//   onProcessing()  - called when yt-dlp starts merging / converting
+// Resolves { success, filePath?, error?, details?, cancelled?, url }.
 async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
   const progressChannel = opts.progressChannel || "download-progress";
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     if (!ytdlpCommand) {
       resolve({ success: false, error: "yt-dlp command not set", url });
       return;
     }
-    if (isPlaylistOnlyUrl(url)) {
+    const safeUrl = normalizeMediaUrl(url);
+    if (!safeUrl) {
+      resolve({ success: false, error: INVALID_URL_MESSAGE, url });
+      return;
+    }
+    if (!isSafeFormat(format)) {
+      resolve({ success: false, error: "That format isn't valid. Pick one from the list.", url });
+      return;
+    }
+    if (isPlaylistOnlyUrl(safeUrl)) {
       resolve({ success: false, error: PLAYLIST_MESSAGE, url });
       return;
     }
@@ -118,69 +138,87 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       // or YouTube "Mix". Without this, yt-dlp would download the whole list.
       "--no-playlist",
       ...(ffmpegLocation ? ["--ffmpeg-location", ffmpegLocation] : []),
-      url,
+      safeUrl,
       "-f",
       format,
       "-o",
       opts.outputTemplate || path.join(downloadDir, "%(title)s.%(ext)s"),
     ];
     let errorOutput = "";
+    let lineBuffer = "";
+    let filePath = null;
+    let processing = false;
+    const decoder = new StringDecoder("utf8");
     const ytdlp = spawn(mainCmd, cmdArgs, { windowsHide: true });
     if (opts.onProcess) opts.onProcess(ytdlp);
+
+    // Work out which file yt-dlp ended up writing, from its own log lines.
+    function scanLines(text) {
+      lineBuffer += text;
+      const lines = lineBuffer.split(/\r?\n|\r/);
+      lineBuffer = lines.pop();
+      for (const line of lines) {
+        for (const { re, final } of FILE_LINES) {
+          const m = line.match(re);
+          if (m) {
+            filePath = final || !filePath ? m[1].trim() : filePath;
+            if (/\[(Merger|ExtractAudio)\]/.test(line) && !processing) {
+              processing = true;
+              if (opts.onProcessing) opts.onProcessing();
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    function parseBytes(str) {
+      if (!str) return null;
+      const units = { B: 1, KB: 1024, MB: 1024 * 1024, GB: 1024 * 1024 * 1024 };
+      const m = str.match(/([0-9.]+)\s*([KMG]?i?B)/i);
+      if (!m) return null;
+      const unit = m[2].toUpperCase().replace("IB", "B");
+      return parseFloat(m[1]) * (units[unit] || 1);
+    }
+
     function handleProgressData(data) {
-      const text = data.toString();
+      const text = decoder.write(data);
       errorOutput += text;
+      scanLines(text);
       const progressRegex = /\[download\]\s+(\d{1,3}\.\d)% of ([0-9.]+[KMG]?i?B)(?: at\s+([^ ]+\/s))?(?: ETA ([^\n\r]+))?/;
       const match = text.match(progressRegex);
-      function parseBytes(str) {
-        if (!str) return null;
-        const units = {
-          B: 1,
-          KB: 1024,
-          MB: 1024 * 1024,
-          GB: 1024 * 1024 * 1024,
-        };
-        const m = str.match(/([0-9.]+)\s*([KMG]?i?B)/i);
-        if (!m) return null;
-        let num = parseFloat(m[1]);
-        let unit = m[2].toUpperCase().replace("IB", "B");
-        return num * (units[unit] || 1);
-      }
-      if (match && mainWindow) {
+      if (match && canSend(mainWindow)) {
         const percent = parseFloat(match[1]);
         const total = parseBytes(match[2]);
         const downloaded = total && percent ? (percent / 100) * total : null;
-        const speed = match[3] || null;
-        const eta = match[4] || null;
-        let status = text.replace(/^\[download\]/, "").trim();
+        if (opts.onProgress) opts.onProgress(percent);
         mainWindow.webContents.send(progressChannel, {
           progress: percent,
           downloaded,
           total,
-          status,
-          speed,
-          eta,
+          status: text.replace(/^\[download\]/, "").trim(),
+          speed: match[3] || null,
+          eta: match[4] || null,
         });
-      } else if (mainWindow) {
+      } else if (canSend(mainWindow)) {
         // Try to extract percent from any [download] line
         const percentMatch = text.match(/\[download\]\s+(\d{1,3}\.\d)%/);
-        let progress = undefined;
-        if (percentMatch) {
-          progress = parseFloat(percentMatch[1]);
-        }
-        let status = text.replace(/^\[download\]/, "").trim();
+        const progress = percentMatch ? parseFloat(percentMatch[1]) : undefined;
+        if (progress !== undefined && opts.onProgress) opts.onProgress(progress);
+        const status = text.replace(/^\[download\]/, "").trim();
         mainWindow.webContents.send(progressChannel, progress !== undefined ? { progress, status } : { status });
       }
     }
     ytdlp.stderr.on("data", handleProgressData);
     ytdlp.stdout.on("data", handleProgressData);
     ytdlp.on("close", (code) => {
+      scanLines("\n");
       if (opts.isCancelled && opts.isCancelled()) {
         resolve({ success: false, cancelled: true, url });
       } else if (code === 0) {
-        resolve({ success: true, url });
+        resolve({ success: true, filePath: filePath && fs.existsSync(filePath) ? filePath : null, url });
       } else {
-        resolve({ success: false, error: errorOutput || "yt-dlp failed", url });
+        resolve({ success: false, error: friendlyError(errorOutput), details: errorOutput, url });
       }
     });
     ytdlp.on("error", (err) => {
@@ -193,6 +231,55 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// One video at a time from the main form: adds cancel, "keep the PC awake",
+// taskbar progress and a finish notification around downloadVideo.
+// ---------------------------------------------------------------------------
+
+let singleJob = null; // { cancelled, proc }
+let lastDownloadedFile = null;
+
+async function startSingleDownload(ytdlpCommand, url, format, mainWindow) {
+  if (singleJob) return { success: false, error: "A download is already running.", url };
+  const job = { cancelled: false, proc: null };
+  singleJob = job;
+  jobs.beginJob();
+  let best = 0; // video and audio download as two passes; never let the bar go backwards
+  try {
+    const result = await downloadVideo(ytdlpCommand, url, format, mainWindow, {
+      onProcess: (proc) => (job.proc = proc),
+      isCancelled: () => job.cancelled,
+      onProgress: (pct) => {
+        best = Math.max(best, pct);
+        jobs.setTaskbarProgress(mainWindow, best / 100);
+      },
+      onProcessing: () => jobs.setTaskbarProgress(mainWindow, 2), // "working" animation
+    });
+    if (result.success && result.filePath) lastDownloadedFile = result.filePath;
+    if (result.success) {
+      jobs.notify(mainWindow, "Download complete", result.filePath ? path.parse(result.filePath).name : "Your video is ready.");
+    } else if (!result.cancelled) {
+      jobs.notify(mainWindow, "Download failed", result.error || "Something went wrong.");
+    }
+    return result;
+  } finally {
+    singleJob = null;
+    jobs.endJob(mainWindow);
+  }
+}
+
+function cancelSingleDownload() {
+  if (!singleJob) return false;
+  singleJob.cancelled = true;
+  killProcessTree(singleJob.proc);
+  return true;
+}
+
+// Only ever the file this module saw yt-dlp write, never a path from the UI.
+function getLastDownloadedFile() {
+  return lastDownloadedFile;
+}
+
 // Get video information
 async function getVideoInfo(ytdlpCommand, url) {
   return new Promise((resolve, reject) => {
@@ -200,7 +287,12 @@ async function getVideoInfo(ytdlpCommand, url) {
       reject(new Error("yt-dlp command not set"));
       return;
     }
-    if (isPlaylistOnlyUrl(url)) {
+    const safeUrl = normalizeMediaUrl(url);
+    if (!safeUrl) {
+      reject(new Error(INVALID_URL_MESSAGE));
+      return;
+    }
+    if (isPlaylistOnlyUrl(safeUrl)) {
       reject(new Error(PLAYLIST_MESSAGE));
       return;
     }
@@ -211,7 +303,7 @@ async function getVideoInfo(ytdlpCommand, url) {
       "utf-8",
       "-j",
       "--no-playlist",
-      url,
+      safeUrl,
     ];
     let output = "";
     let errorOutput = "";
@@ -225,15 +317,20 @@ async function getVideoInfo(ytdlpCommand, url) {
     ytdlp.on("close", (code) => {
       if (code === 0) {
         try {
-          const info = JSON.parse(output);
-          resolve(info);
+          // Unsupported/odd sites can make yt-dlp print several JSON objects;
+          // we only ever want one video.
+          const first = output.split(/\r?\n/).find((l) => l.trim().startsWith("{"));
+          const lines = output.split(/\r?\n/).filter((l) => l.trim().startsWith("{"));
+          if (lines.length > 1) {
+            reject(new Error("This link isn't supported. Paste the link of a single video."));
+            return;
+          }
+          resolve(JSON.parse(first || output));
         } catch (err) {
-          reject(new Error("Failed to parse yt-dlp output: " + err.message));
+          reject(new Error("Couldn't read the video's details from that link."));
         }
       } else {
-        reject(
-          new Error("yt-dlp exited with code " + code + ": " + errorOutput)
-        );
+        reject(new Error(friendlyError(errorOutput, "Couldn't get that video's details.")));
       }
     });
     ytdlp.on("error", (err) => {
@@ -245,9 +342,11 @@ async function getVideoInfo(ytdlpCommand, url) {
 module.exports = {
   checkYtDlp,
   devYtDlpCandidates,
-  checkSystemFFmpeg,
   checkFFmpeg,
   setFfmpegLocation,
   downloadVideo,
+  startSingleDownload,
+  cancelSingleDownload,
+  getLastDownloadedFile,
   getVideoInfo,
 };

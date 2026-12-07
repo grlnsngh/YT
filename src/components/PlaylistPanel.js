@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import Icon from './Icons';
 import { formatDuration } from '../utils/formatters';
 
 const QUALITY_OPTIONS = [
@@ -15,7 +16,7 @@ const QUALITY_OPTIONS = [
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Shown instead of the single-video form when the link is a playlist.
-// `children` is rendered just above the Download button (the "Save to" picker).
+// `children` is rendered in the action bar (the "Save to" row).
 const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
   const {
     info, selected, quality, isDownloading, current, doneCount, outcomes, queue, result,
@@ -37,6 +38,7 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
 
   const total = current.total || queue.length || 1;
   const overall = Math.min(100, ((doneCount + current.progress / 100) / total) * 100);
+  const hasFailures = result && (result.failed.length > 0 || result.error);
 
   const statusFor = (entry) => {
     if (!queuedIndexes.has(entry.index)) return null;
@@ -47,8 +49,11 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
   };
 
   return (
-    <div className="playlist-panel">
+    <div className="card playlist-panel">
       <div className="playlist-header">
+        <span className="playlist-icon" aria-hidden="true">
+          <Icon name="list" size={20} />
+        </span>
         <div className="playlist-heading">
           <h2 className="playlist-title" title={info.title}>{info.title}</h2>
           <div className="playlist-sub">
@@ -58,7 +63,10 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
           </div>
         </div>
         {!isDownloading && (
-          <button className="clear-button" onClick={close}>Close playlist</button>
+          <button className="clear-button" onClick={close}>
+            <Icon name="x" size={14} />
+            Close
+          </button>
         )}
       </div>
 
@@ -89,6 +97,7 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
           const classes = ['playlist-item'];
           if (!entry.available) classes.push('unavailable');
           if (entry.index === currentIndex) classes.push('current');
+          if (selected.has(entry.index)) classes.push('selected');
           return (
             <li key={entry.index} className={classes.join(' ')}>
               <label className="playlist-item-label">
@@ -110,83 +119,120 @@ const PlaylistPanel = ({ playlist, onOpenFolder, children }) => {
                   <span className="playlist-item-title" title={entry.title}>{entry.title}</span>
                   <span className="playlist-item-meta">
                     {entry.available
-                      ? [entry.channel, formatDuration(entry.duration)].filter(Boolean).join(' · ')
+                      ? entry.channel || ''
                       : 'Unavailable (private or deleted)'}
                   </span>
                 </span>
-                {status && <span className={`playlist-item-status ${status.cls}`}>{status.text}</span>}
+                {status ? (
+                  <span className={`playlist-item-status ${status.cls}`}>{status.text}</span>
+                ) : (
+                  entry.available && entry.duration ? (
+                    <span className="playlist-item-duration">{formatDuration(entry.duration)}</span>
+                  ) : null
+                )}
               </label>
             </li>
           );
         })}
       </ul>
 
-      {children}
-
       {isDownloading ? (
-        <div className="progress-section">
-          <div className="download-status">
-            {current.position > 0
-              ? `Downloading ${current.position} of ${current.total} · ${current.title}`
-              : 'Starting…'}
+        <div className="progress-card inline">
+          <div className="progress-head">
+            <div className="progress-title">
+              <Icon name="download" size={18} />
+              <span>
+                {current.position > 0
+                  ? `Downloading ${current.position} of ${current.total}`
+                  : 'Starting…'}
+              </span>
+            </div>
+            <div className="progress-percent-big">{overall.toFixed(0)}%</div>
           </div>
+          <div className="download-status" title={current.title}>{current.title}</div>
           <div
             className="progress-bar"
             role="progressbar"
+            aria-label="Playlist progress"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(overall)}
           >
             <div className="progress-fill" style={{ width: `${overall}%` }}></div>
           </div>
-          <div className="progress-meta">
-            <span>
-              <span className="progress-percent">{overall.toFixed(0)}%</span>
-              {` · ${doneCount} of ${total} done`}
-            </span>
-            <span>
-              {[current.speed, current.eta && `${current.eta} left`].filter(Boolean).join(' · ')}
-            </span>
-          </div>
-          <div className="playlist-actions">
-            <button className="info-button" onClick={cancel}>Cancel</button>
+          <div className="progress-stats">
+            <div className="stat">
+              <span className="stat-label">Finished</span>
+              <span className="stat-value">{doneCount} of {total}</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Speed</span>
+              <span className="stat-value">{current.speed || '—'}</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Time left</span>
+              <span className="stat-value">{current.eta || '—'}</span>
+            </div>
+            <button type="button" className="info-button ghost" onClick={cancel}>Cancel</button>
           </div>
         </div>
       ) : (
-        <button
-          className="download-button"
-          onClick={start}
-          disabled={selected.size === 0}
-        >
-          {selected.size === 0 ? 'Select videos to download' : `Download ${plural(selected.size, 'video')}`}
-        </button>
+        <div className="action-bar">
+          {children}
+          <button
+            className="download-button"
+            onClick={start}
+            disabled={selected.size === 0}
+          >
+            <Icon name="download" size={18} />
+            {selected.size === 0 ? 'Select videos to download' : `Download ${plural(selected.size, 'video')}`}
+          </button>
+        </div>
       )}
 
       {result && !isDownloading && (
-        <div className={`status-message${result.failed.length > 0 || result.error ? ' error' : ''}`}>
-          <div>
-            {result.error
-              ? `Error: ${result.error}`
-              : result.cancelled
-                ? `Cancelled. ${result.downloaded} of ${plural(result.total, 'video')} downloaded.`
-                : result.failed.length === 0
-                  ? `Downloaded all ${plural(result.downloaded, 'video')}.`
-                  : `Downloaded ${result.downloaded} of ${plural(result.total, 'video')}. ${result.failed.length} failed:`}
+        <div
+          className={`status-message${hasFailures ? ' error' : ' success'}`}
+          role={hasFailures ? 'alert' : 'status'}
+        >
+          <Icon name={hasFailures ? 'alert' : 'check'} size={18} className="status-icon" />
+          <div className="status-body">
+            <strong>
+              {result.error
+                ? 'Error'
+                : result.cancelled
+                  ? 'Cancelled'
+                  : result.failed.length === 0
+                    ? 'All done'
+                    : 'Finished with errors'}
+            </strong>
+            <span>
+              {result.error
+                ? result.error
+                : result.cancelled
+                  ? `${result.downloaded} of ${plural(result.total, 'video')} downloaded.`
+                  : result.failed.length === 0
+                    ? `Downloaded all ${plural(result.downloaded, 'video')}.`
+                    : `Downloaded ${result.downloaded} of ${plural(result.total, 'video')}. ${result.failed.length} failed:`}
+            </span>
+            {result.failed.length > 0 && (
+              <ul className="playlist-failures">
+                {result.failed.map((f) => (
+                  <li key={f.index}>
+                    <strong>#{f.index} {f.title}</strong>: {f.error}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {result.downloaded > 0 && (
+              <div className="playlist-actions">
+                <button className="info-button" onClick={onOpenFolder}>
+                  <Icon name="folder" size={16} />
+                  Open folder
+                </button>
+              </div>
+            )}
           </div>
-          {result.failed.length > 0 && (
-            <ul className="playlist-failures">
-              {result.failed.map((f) => (
-                <li key={f.index}>
-                  <strong>#{f.index} {f.title}</strong>: {f.error}
-                </li>
-              ))}
-            </ul>
-          )}
-          {result.downloaded > 0 && (
-            <div className="playlist-actions">
-              <button className="info-button" onClick={onOpenFolder}>Open folder</button>
-            </div>
-          )}
         </div>
       )}
     </div>

@@ -21,6 +21,10 @@ import StatusMessage from "./components/StatusMessage";
 import DownloadHistory from "./components/DownloadHistory";
 import SetupScreen from "./components/SetupScreen";
 import PlaylistPanel from "./components/PlaylistPanel";
+import DownloadResult from "./components/DownloadResult";
+import Skeleton from "./components/Skeleton";
+import Icon from "./components/Icons";
+import { HeroHeading, FeatureRow } from "./components/Hero";
 
 function App() {
   const {
@@ -71,11 +75,24 @@ function App() {
           title: `${info.title} (playlist, ${summary.downloaded} ${
             summary.downloaded === 1 ? "video" : "videos"
           })`,
+          kind: "playlist",
+          thumbnail: info.entries[0]
+            ? `https://i.ytimg.com/vi/${info.entries[0].id}/mqdefault.jpg`
+            : undefined,
         });
       }
       setStatus(""); // the playlist panel shows its own summary
     },
   });
+
+  // App version for the footer
+  const [appVersion, setAppVersion] = useState("");
+  useEffect(() => {
+    electronService
+      .getAppInfo()
+      .then((info) => info && setAppVersion(info.version))
+      .catch(() => {});
+  }, []);
   // When a single video's link also carries a playlist, we offer to open it.
   const [offeredPlaylistUrl, setOfferedPlaylistUrl] = useState(null);
   // Anything that should lock the URL box and folder picker.
@@ -100,6 +117,72 @@ function App() {
       : "checking"
     : "ready";
 
+  // What the last finished download was, so we can show it and offer
+  // "Show in folder" instead of leaving the old video card on screen.
+  const [lastResult, setLastResult] = useState(null);
+
+  // Events arrive from the main process. These handlers need the latest state,
+  // so they live in a ref that is refreshed every render, and the subscription
+  // itself is made exactly once (re-subscribing on every render was wasteful
+  // and kept resetting the status line).
+  const handlersRef = useRef({});
+  handlersRef.current = {
+    progress: (progressData) => {
+      // If status contains 'processing', 'merging', or 'ffmpeg', set post-processing state
+      const rawStatus = progressData.status
+        ? progressData.status.toLowerCase()
+        : "";
+      setIsPostProcessing(
+        rawStatus.includes("processing") ||
+          rawStatus.includes("merging") ||
+          rawStatus.includes("ffmpeg")
+      );
+      // Always update speed/eta/progress with the original status
+      handleProgressUpdate(progressData);
+      // Only update the user-facing status message for display
+      const userFriendlyStatus = getUserFriendlyStatus(rawStatus);
+      if (userFriendlyStatus) {
+        setStatus(userFriendlyStatus);
+      }
+    },
+
+    complete: (result) => {
+      setIsDownloading(false);
+      setIsPostProcessing(false);
+      resetDownloadState();
+      if (result.success) {
+        const title =
+          (videoInfo && videoInfo.title) ||
+          (result.filePath && result.filePath.split(/[\\/]/).pop()) ||
+          "Your video";
+        addToHistory({
+          url: result.url,
+          title,
+          filename: result.filePath,
+          thumbnail: videoInfo && videoInfo.thumbnail,
+        });
+        // Start fresh: drop the finished video's card and clear the link
+        setLastResult({ title, hasFile: !!result.filePath });
+        clearURL();
+        clearVideoInfo();
+        setOfferedPlaylistUrl(null);
+        setStatus("");
+      } else if (result.cancelled) {
+        setStatus("Download cancelled.");
+      } else {
+        setStatus(`Error: ${result.error}`);
+      }
+    },
+
+    formats: (formats) => {
+      setAvailableFormats(formats);
+      // Automatically select the first (best quality) format
+      if (formats.length > 0) {
+        setFormat(formats[0].id);
+      }
+    },
+  };
+
   useEffect(() => {
     // Check if electronAPI is available
     if (!electronService.isAvailable()) {
@@ -109,92 +192,34 @@ function App() {
       return;
     }
 
-    // Set up event listeners with current functions
+    electronService.onDownloadProgress((d) => handlersRef.current.progress(d));
+    electronService.onDownloadComplete((r) => handlersRef.current.complete(r));
+    electronService.onFormatsReceived((f) => handlersRef.current.formats(f));
 
-    const progressHandler = (progressData) => {
-      // If status contains 'processing', 'merging', or 'ffmpeg', set post-processing state
-      const rawStatus = progressData.status
-        ? progressData.status.toLowerCase()
-        : "";
-      // Post-processing state logic
-      if (
-        rawStatus.includes("processing") ||
-        rawStatus.includes("merging") ||
-        rawStatus.includes("ffmpeg")
-      ) {
-        setIsPostProcessing(true);
-      } else {
-        setIsPostProcessing(false);
-      }
-      // Always update speed/eta/progress with the original status
-      handleProgressUpdate(progressData);
-      // Only update the user-facing status message for display
-      const userFriendlyStatus = getUserFriendlyStatus(rawStatus);
-      if (userFriendlyStatus) {
-        setStatus(userFriendlyStatus);
-      }
-    };
+    // Show the real download folder rather than a generic label
+    electronService
+      .getDownloadDir()
+      .then((dir) => dir && setDownloadPath(dir.path))
+      .catch(() => {});
 
-    const completeHandler = (result) => {
-      setIsDownloading(false);
-      setIsPostProcessing(false);
-      if (result.success) {
-        setStatus("Download complete.");
-        clearURL(); // Auto-clear URL after successful download
-        // Attach video title if available
-        let historyEntry = { ...result };
-        if (!historyEntry.title && videoInfo && videoInfo.title) {
-          historyEntry.title = videoInfo.title;
-        }
-        addToHistory(historyEntry);
-        resetDownloadState();
-      } else {
-        resetDownloadState();
-        setStatus(`Error: ${result.error}`);
-      }
-    };
-
-    const formatsHandler = (formats) => {
-      console.log("Formats received:", formats);
-      setAvailableFormats(formats);
-      // Automatically select the first (best quality) format
-      if (formats.length > 0) {
-        setFormat(formats[0].id);
-      }
-    };
-
-    electronService.onDownloadProgress(progressHandler);
-    electronService.onDownloadComplete(completeHandler);
-    electronService.onFormatsReceived(formatsHandler);
-
-    // Only set a default message if status is empty (first load)
-    setStatus((prev) =>
-      prev && prev.trim()
-        ? prev
-        : "Paste a YouTube link to get started."
-    );
-
-    // Cleanup: remove listeners on unmount or dependency change
     return () => {
       electronService.offDownloadProgress();
       electronService.offDownloadComplete();
       electronService.offFormatsReceived();
     };
-  }, [
-    handleProgressUpdate,
-    resetDownloadState,
-    clearURL,
-    addToHistory,
-    setStatus,
-    setAvailableFormats,
-    setFormat,
-  ]);
+    // Subscribe once; the handlers above always read the latest state via the ref.
+  }, []);
+
+  const handleCancel = () => electronService.cancelDownload();
+
+  const handleShowDownload = () => electronService.showLastDownload();
 
   const handleDownload = async () => {
     if (!url.trim()) {
-      setStatus("Please enter a valid YouTube URL");
+      setStatus("Paste a video link first.");
       return;
     }
+    setLastResult(null);
 
     // If no format is selected or availableFormats is empty, use 'bestvideo+bestaudio/best' for highest quality
     let chosenFormat = format;
@@ -205,14 +230,13 @@ function App() {
 
     setIsDownloading(true);
     resetDownloadState();
-    setStatus("Starting download...");
+    setStatus("");
 
     try {
       await electronService.downloadVideo(url, chosenFormat);
       // Progress updates will come via onDownloadProgress events
       // Completion will come via onDownloadComplete events
     } catch (error) {
-      console.log("Download error occurred:", error.message);
       setStatus(`Error starting download: ${error.message}`);
       setIsDownloading(false);
     }
@@ -220,32 +244,33 @@ function App() {
 
   const handleGetInfo = async () => {
     if (!url.trim()) {
-      setStatus("Please enter a valid YouTube URL");
+      setStatus("Paste a video link first.");
       return;
     }
 
     const link = parsePlaylistLink(url);
     setOfferedPlaylistUrl(null);
+    setLastResult(null);
     playlist.close();
 
     // A playlist-only link (youtube.com/playlist?list=...) opens playlist mode.
     if (link && !link.hasVideo) {
       clearVideoInfo();
-      setStatus("Loading playlist...");
+      setStatus("");
       const loaded = await playlist.load(url);
       setStatus(loaded.success ? "" : `Error getting playlist: ${loaded.error}`);
       return;
     }
 
     setIsGettingInfo(true);
-    setStatus("Getting video information...");
+    setStatus("");
     clearVideoInfo(); // Clear previous video info
 
     try {
       const result = await electronService.getVideoInfo(url);
       if (result.success) {
         setVideoInfo(result); // Store all video info
-        setStatus("Video details loaded.");
+        setStatus("");
         // The link was a video inside a playlist: offer the whole playlist too.
         if (link && !link.isMix) setOfferedPlaylistUrl(playlistUrlFromId(link.listId));
         // Formats will be set via the onFormatsReceived event listener
@@ -268,7 +293,7 @@ function App() {
       const result = await electronService.chooseDownloadFolder();
       if (result.success) {
         setDownloadPath(result.path);
-        setStatus(`Download folder changed to: ${result.path}`);
+        setStatus(`Saving to ${result.path}`);
       }
     } catch (error) {
       setStatus(`Error choosing folder: ${error.message}`);
@@ -276,7 +301,7 @@ function App() {
   };
 
   const handleOpenOfferedPlaylist = async () => {
-    setStatus("Loading playlist...");
+    setStatus("");
     const loaded = await playlist.load(offeredPlaylistUrl);
     if (loaded.success) {
       clearVideoInfo();
@@ -298,26 +323,56 @@ function App() {
     setStatus("Download history cleared");
   };
 
-  const handleCopyUrl = async (urlToCopy) => {
-    const result = await copyToClipboard(urlToCopy);
-    setStatus(result.message);
+  // Show a short toast; clearing first makes a repeated message show again.
+  const flashToast = (message) => {
+    setStatus("");
+    setTimeout(() => setStatus(message), 0);
   };
 
-  // Only show progress bar if downloading and not post-processing
-  const showProgressBar = isDownloading && !isPostProcessing;
+  const handleCopyUrl = async (urlToCopy) => {
+    const result = await copyToClipboard(urlToCopy);
+    flashToast(result.message);
+  };
 
-  // Progress value: if post-processing, keep at 100%, otherwise use progress directly
-  const progressValue = isPostProcessing ? 100 : progress;
+  // The Paste button: read the clipboard (done in the main process) and, if it
+  // looks like a link, fill the box and fetch it straight away.
+  const handlePaste = async () => {
+    try {
+      const text = (await electronService.readClipboard()).trim();
+      if (!text) {
+        flashToast("The clipboard is empty.");
+        return;
+      }
+      setUrl(text);
+    } catch (error) {
+      setStatus(`Error: ${error.message}`);
+    }
+  };
 
-  // Download button label
-  let downloadButtonLabel = "Download";
-  if (isDownloading) {
-    downloadButtonLabel = isPostProcessing ? "Processing…" : "Downloading…";
-  }
+  // The size the Download button promises, from the selected quality
+  const selectedFormat = availableFormats.find((f) => f.id === format);
+  const selectedSize = selectedFormat && selectedFormat.size;
+  const selectedQualityText = selectedFormat
+    ? [selectedFormat.label, selectedFormat.badge].filter(Boolean).join(" · ")
+    : "";
+
+  // Before anything is loaded we show a welcoming first screen; afterwards the
+  // link bar shrinks to make room for the content.
+  const isLoadingLink = isGettingInfo || playlist.isLoading;
+  const hasContent = !!(playlist.info || videoInfo || lastResult || isLoadingLink);
+  const showStandaloneSave = !playlist.info && !videoInfo && !isLoadingLink;
+
+  const saveRow = (
+    <DownloadPathSelector
+      downloadPath={downloadPath}
+      onChooseFolder={handleChooseFolder}
+      isDownloading={busy}
+    />
+  );
 
   return (
     <div className="App">
-      <header className="App-header">
+      <header className="app-bar">
         <div className="brand">
           <svg
             className="brand-mark"
@@ -335,9 +390,8 @@ function App() {
               strokeLinejoin="round"
             />
           </svg>
-          <h1>Video Downloader</h1>
+          <span className="brand-name">Video Downloader</span>
         </div>
-        <span className="brand-sub">Powered by yt-dlp</span>
       </header>
 
       <main className="App-main">
@@ -348,113 +402,125 @@ function App() {
             onSkipFfmpeg={() => electronService.skipFfmpegSetup()}
           />
         ) : (
-        <>
-        <div className="download-section">
-          {setup && setup.ffmpegMissing && (
-            <div className="status-message">
-              ffmpeg isn't installed, so 1440p and 4K videos will download as
-              separate video and audio files.
-            </div>
-          )}
-          <URLInput
-            url={url}
-            onUrlChange={setUrl}
-            onKeyPress={handleKeyPress}
-            onGetInfo={handleGetInfo}
-            isDownloading={busy}
-            isGettingInfo={isGettingInfo || playlist.isLoading}
-          />
-
-          {playlist.info && (
-            <PlaylistPanel
-              playlist={playlist}
-              onOpenFolder={() => electronService.openPlaylistFolder()}
-            >
-              <DownloadPathSelector
-                downloadPath={downloadPath}
-                onChooseFolder={handleChooseFolder}
-                isDownloading={busy}
-              />
-            </PlaylistPanel>
-          )}
-
-          {!playlist.info && (
           <>
-          <VideoInfoCard videoInfo={videoInfo} />
+            {!hasContent && <HeroHeading />}
 
-          {videoInfo && offeredPlaylistUrl && (
-            <div className="playlist-offer">
-              <span>This video is part of a playlist.</span>
-              <button className="info-button" onClick={handleOpenOfferedPlaylist}>
-                View playlist
-              </button>
-            </div>
-          )}
-
-          <FormatSelection
-            availableFormats={availableFormats}
-            selectedFormat={format}
-            onFormatChange={setFormat}
-            isDownloading={isDownloading}
-          />
-
-          <DownloadPathSelector
-            downloadPath={downloadPath}
-            onChooseFolder={handleChooseFolder}
-            isDownloading={isDownloading}
-          />
-
-          <button
-            onClick={handleDownload}
-            disabled={isDownloading || !url.trim()}
-            className={`download-button ${isDownloading ? "downloading" : ""}`}
-          >
-            {downloadButtonLabel}
-          </button>
-
-          {/* Show a clear processing indicator when in post-processing phase */}
-          {isPostProcessing && (
-            <div className="processing-indicator">
-              <div className="processing-spinner"></div>
-              Merging audio and video. This can take a moment.
-            </div>
-          )}
-
-          {/* Show progress bar only during download, keep at 100% if processing */}
-          {showProgressBar && (
-            <ProgressSection
-              isDownloading={isDownloading}
-              status={status}
-              progress={progressValue}
-              downloadSpeed={downloadSpeed}
-              eta={eta}
-              downloaded={downloaded}
-              total={total}
+            <URLInput
+              url={url}
+              onUrlChange={setUrl}
+              onKeyPress={handleKeyPress}
+              onGetInfo={handleGetInfo}
+              onPaste={handlePaste}
+              isDownloading={busy}
+              isGettingInfo={isLoadingLink}
+              compact={hasContent}
             />
-          )}
 
+            <StatusMessage
+              // The playlist panel shows its own progress and summary, so only
+              // surface errors here while it is open.
+              status={playlist.info && !/error/i.test(status) ? "" : status}
+              isDownloading={isDownloading || playlist.isDownloading}
+            />
+
+            {!hasContent && <FeatureRow />}
+
+            {setup && setup.ffmpegMissing && (
+              <div className="status-message notice">
+                <Icon name="alert" size={18} className="status-icon" />
+                <div className="status-body">
+                  <span>
+                    ffmpeg isn't installed, so 1440p and 4K videos will download as
+                    separate video and audio files.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {isLoadingLink && !playlist.info && <Skeleton playlist={playlist.isLoading} />}
+
+            {playlist.info && (
+              <PlaylistPanel
+                playlist={playlist}
+                onOpenFolder={() => electronService.openPlaylistFolder()}
+              >
+                {saveRow}
+              </PlaylistPanel>
+            )}
+
+            {!playlist.info && !isLoadingLink && (
+              <>
+                {lastResult && !videoInfo && (
+                  <DownloadResult result={lastResult} onShow={handleShowDownload} />
+                )}
+
+                <VideoInfoCard videoInfo={videoInfo} />
+
+                {videoInfo && offeredPlaylistUrl && (
+                  <div className="playlist-offer">
+                    <Icon name="list" size={18} />
+                    <span>This video is part of a playlist.</span>
+                    <button className="info-button" onClick={handleOpenOfferedPlaylist}>
+                      View playlist
+                    </button>
+                  </div>
+                )}
+
+                {!isDownloading && (
+                  <FormatSelection
+                    availableFormats={availableFormats}
+                    selectedFormat={format}
+                    onFormatChange={setFormat}
+                    isDownloading={isDownloading}
+                  />
+                )}
+
+                {videoInfo && !isDownloading && (
+                  <div className="action-bar">
+                    {saveRow}
+                    <button
+                      onClick={handleDownload}
+                      disabled={!url.trim()}
+                      className="download-button"
+                    >
+                      <Icon name="download" size={18} />
+                      Download
+                      {selectedSize && <span className="download-size">· {selectedSize}</span>}
+                    </button>
+                  </div>
+                )}
+
+                {isDownloading && (
+                  <ProgressSection
+                    isProcessing={isPostProcessing}
+                    progress={isPostProcessing ? 100 : progress}
+                    downloadSpeed={downloadSpeed}
+                    eta={eta}
+                    downloaded={downloaded}
+                    total={total}
+                    quality={selectedQualityText}
+                    onCancel={handleCancel}
+                  />
+                )}
+
+                {showStandaloneSave && <div className="save-standalone">{saveRow}</div>}
+              </>
+            )}
+
+            <DownloadHistory
+              downloadHistory={downloadHistory}
+              onClearHistory={handleClearHistory}
+              onCopyUrl={handleCopyUrl}
+            />
           </>
-          )}
-
-          <StatusMessage
-            // The playlist panel shows its own progress and summary, so only
-            // surface errors here while it is open.
-            status={playlist.info && !/error/i.test(status) ? "" : status}
-            isDownloading={isDownloading || playlist.isDownloading}
-          />
-        </div>
-
-        <DownloadHistory
-          downloadHistory={downloadHistory}
-          onClearHistory={handleClearHistory}
-          onCopyUrl={handleCopyUrl}
-        />
-        </>
         )}
       </main>
 
       <footer className="App-footer">
-        <p>Only download content you have the rights to save.</p>
+        <span>
+          Video Downloader{appVersion ? ` ${appVersion}` : ""} · Powered by yt-dlp
+        </span>
+        <span>Only download content you have the rights to save.</span>
       </footer>
     </div>
   );

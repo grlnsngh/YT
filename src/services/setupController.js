@@ -12,7 +12,8 @@
 //   canSkip: true when the failed step is ffmpeg (the app can run without it)
 //   ffmpegMissing: true once the user chose to continue without ffmpeg
 
-const { app, ipcMain } = require("electron");
+const { app } = require("electron");
+const { handle } = require("./security");
 const toolManager = require("./toolManager");
 const downloadService = require("./downloadService");
 
@@ -178,12 +179,12 @@ function createSetupController({ appDir, getWindow, onYtDlpReady }) {
   }
 
   function register() {
-    ipcMain.handle("get-setup-state", () => state);
-    ipcMain.handle("retry-setup", () => {
+    handle("get-setup-state", () => state);
+    handle("retry-setup", () => {
       start();
       return true;
     });
-    ipcMain.handle("skip-ffmpeg-setup", () => {
+    handle("skip-ffmpeg-setup", () => {
       skipFfmpeg = true;
       start();
       return true;

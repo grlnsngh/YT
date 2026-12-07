@@ -1,17 +1,60 @@
 // src/services/ipcHandlers.js
-// Centralized IPC handler registration for Electron main process
+// Centralized IPC handler registration for Electron main process.
+//
+// Every handler goes through security.handle(), which refuses callers that are
+// not the app's own window.
 
-const { ipcMain, dialog, shell } = require('electron');
-const path = require('node:path');
+const { app, clipboard, dialog, shell } = require('electron');
 const fs = require('fs');
-const { getCurrentDownloadDir, setCustomDownloadPath } = require('./utils');
+const { handle } = require('./security');
+const { setCustomDownloadPath, describeDownloadDir, getCurrentDownloadDir } = require('./utils');
+const {
+  getSizeForFormat,
+  groupVideoQualities,
+  qualityName,
+  qualityParts,
+  estimateQualityBytes,
+  pickBestAudio,
+  bytesOfStream,
+  formatSizeString,
+} = require('./formatHelpers');
+
+// Only these fields reach the screen; the raw yt-dlp response can be megabytes
+// (captions, every thumbnail, every stream).
+function summarizeVideo(info, formats) {
+  return {
+    success: true,
+    id: info.id,
+    title: info.title,
+    uploader: info.uploader || info.channel,
+    duration_string: info.duration_string,
+    thumbnail: info.thumbnail,
+    description: info.description,
+    viewCount: info.view_count,
+    uploadDate: info.upload_date,
+    likeCount: info.like_count,
+    formats,
+  };
+}
 
 function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
-  // Destructure helpers for downloadVideo, getVideoInfo, etc.
-  const { downloadVideo, getVideoInfo, getPlaylistInfo, downloadPlaylist, cancelPlaylist, getPlaylistFolder } = helpers;
+  const {
+    getVideoInfo,
+    downloadVideo,
+    cancelDownload,
+    getLastDownload,
+    getPlaylistInfo,
+    downloadPlaylist,
+    cancelPlaylist,
+    getPlaylistFolder,
+  } = helpers;
+
+  const send = (channel, data) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+  };
 
   // --- Playlists ---------------------------------------------------------
-  ipcMain.handle('get-playlist-info', async (event, url) => {
+  handle('get-playlist-info', async (event, url) => {
     try {
       return { success: true, ...(await getPlaylistInfo(url)) };
     } catch (error) {
@@ -20,9 +63,9 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
   });
 
   // Runs in the background; progress and the final summary arrive as events.
-  ipcMain.handle('download-playlist', async (event, payload) => {
+  handle('download-playlist', async (event, payload) => {
     downloadPlaylist(payload).catch((error) => {
-      mainWindow.webContents.send('playlist-complete', {
+      send('playlist-complete', {
         success: false,
         cancelled: false,
         downloaded: 0,
@@ -34,10 +77,10 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
     return { success: true, message: 'Playlist download started' };
   });
 
-  ipcMain.handle('cancel-playlist', async () => cancelPlaylist());
+  handle('cancel-playlist', async () => cancelPlaylist());
 
   // Opens only the folder the app itself created, never a path from the UI.
-  ipcMain.handle('open-playlist-folder', async () => {
+  handle('open-playlist-folder', async () => {
     const folder = getPlaylistFolder();
     if (folder && fs.existsSync(folder)) {
       await shell.openPath(folder);
@@ -46,129 +89,117 @@ function registerIpcHandlers(mainWindow, ytdlpCommandRef, helpers) {
     return false;
   });
 
-  ipcMain.handle('download-video', async (event, url, format) => {
+  // --- Single video ------------------------------------------------------
+  handle('download-video', async (event, url, format) => {
     downloadVideo(url, format)
-      .then((result) => {
-        mainWindow.webContents.send('download-complete', result);
-      })
-      .catch((error) => {
-        const errorResult = {
-          success: false,
-          error: error.message,
-          url,
-        };
-        mainWindow.webContents.send('download-complete', errorResult);
-      });
+      .then((result) => send('download-complete', result))
+      .catch((error) => send('download-complete', { success: false, error: error.message, url }));
     return { success: true, message: 'Download started' };
   });
 
-  const { getSizeForFormat, groupVideoQualities, qualityName } = require('./formatHelpers');
-  const path = require('node:path');
-  const fs = require('fs');
-  const os = require('os');
-  const checkSystemFFmpeg = () => {
-    try {
-      const { execSync } = require('child_process');
-      execSync('ffmpeg -version', { stdio: 'ignore' });
-      return true;
-    } catch (error) {
-      return false;
-    }
-  };
+  handle('cancel-download', async () => cancelDownload());
 
-  ipcMain.handle('get-video-info', async (event, url) => {
+  // Reveals the file the app last downloaded (never a path from the UI);
+  // falls back to opening the download folder.
+  handle('show-last-download', async () => {
+    const file = getLastDownload();
+    if (file && fs.existsSync(file)) {
+      shell.showItemInFolder(file);
+      return true;
+    }
+    const dir = getCurrentDownloadDir();
+    if (dir && fs.existsSync(dir)) {
+      await shell.openPath(dir);
+      return true;
+    }
+    return false;
+  });
+
+  handle('get-video-info', async (event, url) => {
     try {
       const info = await getVideoInfo(url);
-      if (!info || typeof info !== 'object' || !info.formats) {
+      if (!info || typeof info !== 'object' || !Array.isArray(info.formats)) {
         return { success: false, error: 'Invalid video info received' };
       }
 
-      // --- Begin original processedFormats logic ---
+      const videoFormats = info.formats.filter(
+        (f) => f.vcodec && f.vcodec !== 'none' && f.height && f.height > 0
+      );
       const processedFormats = [];
-      const localFFmpeg = path.join(os.homedir(), 'YT', 'ffmpeg.exe');
-      const hasFFmpeg = fs.existsSync(localFFmpeg) || checkSystemFFmpeg();
-      if (info.formats && Array.isArray(info.formats)) {
-        const availableVideoFormats = info.formats.filter(
-          (f) => f.vcodec && f.vcodec !== 'none' && f.height && f.height > 0
-        );
-        const availableAudioFormats = info.formats.filter(
-          (f) => f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none')
-        );
-        const videoFormats = availableVideoFormats;
-        const formatPromises = groupVideoQualities(videoFormats).map(async (quality) => {
-          const formatString = `bestvideo[height=${quality.height}]+bestaudio/best[height=${quality.height}]`;
-          const sizeStr = await getSizeForFormat(ytdlpCommandRef.value, formatString, url);
-          return {
-            id: formatString,
-            name: `${qualityName(quality)} - ${sizeStr}`,
-          };
-        });
-        const formatResults = await Promise.all(formatPromises);
-        processedFormats.push(...formatResults);
-        // Add audio-only option at the end
-        if (availableAudioFormats.length > 0) {
-          const bestAudio = availableAudioFormats.reduce((best, curr) => {
-            if (!best) return curr;
-            if ((curr.abr || 0) > (best.abr || 0)) return curr;
-            return best;
-          }, null);
-          let audioSize = bestAudio && (bestAudio.filesize || bestAudio.filesize_approx) ?
-            (bestAudio.filesize || bestAudio.filesize_approx) : 0;
-          let audioSizeStr = 'unknown size';
-          if (audioSize > 0) {
-            if (audioSize > 1024*1024*1024) {
-              audioSizeStr = (audioSize/1024/1024/1024).toFixed(2)+' GB';
-            } else {
-              audioSizeStr = (audioSize/1024/1024).toFixed(1)+' MB';
-            }
-          } else {
-            audioSizeStr = await getSizeForFormat(ytdlpCommandRef.value, 'bestaudio', url);
-          }
-          processedFormats.push({ id: 'bestaudio', name: `Audio Only - ${audioSizeStr}` });
-        }
-      } else {
-        processedFormats.push(
-          { id: 'bestvideo[height>=2160]+bestaudio', name: '2160p (4K Ultra HD)' },
-          { id: 'bestvideo[height>=1440]+bestaudio', name: '1440p (2K Quad HD)' },
-          { id: 'bestvideo[height>=1080]+bestaudio', name: '1080p (Full HD)' },
-          { id: 'bestvideo[height>=720]+bestaudio', name: '720p (HD)' },
-          { id: 'bestvideo[height>=480]+bestaudio', name: '480p (SD)' },
-          { id: 'bestaudio', name: 'Audio Only' }
-        );
-      }
-      // --- End original processedFormats logic ---
 
-      mainWindow.webContents.send('formats-received', processedFormats);
-      return {
-        success: true,
-        ...info,
-        formats: processedFormats,
-      };
+      // Sizes come from the data we already have; yt-dlp is only asked when a
+      // site gives no size at all.
+      for (const quality of groupVideoQualities(videoFormats)) {
+        const formatString = `bestvideo[height=${quality.height}]+bestaudio/best[height=${quality.height}]`;
+        let sizeStr = formatSizeString(estimateQualityBytes(info, quality.height));
+        if (sizeStr === 'unknown size') {
+          sizeStr = await getSizeForFormat(ytdlpCommandRef.value, formatString, url);
+        }
+        const { label, badge, dimensions } = qualityParts(quality);
+        processedFormats.push({
+          id: formatString,
+          name: `${qualityName(quality)} - ${sizeStr}`, // one-line text (kept for plain lists)
+          kind: 'video',
+          label,
+          badge,
+          dimensions,
+          size: sizeStr,
+        });
+      }
+
+      // Sites that don't report resolutions still download fine as "best".
+      if (processedFormats.length === 0) {
+        processedFormats.push({
+          id: 'bestvideo+bestaudio/best',
+          name: 'Best available',
+          kind: 'video',
+          label: 'Best available',
+          badge: null,
+          dimensions: null,
+          size: null,
+        });
+      }
+
+      const bestAudio = pickBestAudio(info.formats);
+      if (bestAudio) {
+        let audioSizeStr = formatSizeString(bytesOfStream(bestAudio, info.duration));
+        if (audioSizeStr === 'unknown size') {
+          audioSizeStr = await getSizeForFormat(ytdlpCommandRef.value, 'bestaudio', url);
+        }
+        processedFormats.push({
+          id: 'bestaudio',
+          name: `Audio Only - ${audioSizeStr}`,
+          kind: 'audio',
+          label: 'Audio only',
+          badge: null,
+          dimensions: null,
+          size: audioSizeStr,
+        });
+      }
+
+      send('formats-received', processedFormats);
+      return summarizeVideo(info, processedFormats);
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
 
-  ipcMain.handle('check-yt-dlp', async () => {
+  handle('check-yt-dlp', async () => {
     return ytdlpCommandRef.value !== null;
   });
 
-  ipcMain.handle('open-downloads-folder', async () => {
-    const currentDownloadDir = getCurrentDownloadDir();
-    shell.openPath(currentDownloadDir);
-  });
+  // --- App ---------------------------------------------------------------
+  handle('get-app-info', async () => ({ version: app.getVersion() }));
 
-  ipcMain.handle('select-download-path', async () => {
-    const result = await dialog.showOpenDialog(mainWindow, {
-      properties: ['openDirectory'],
-    });
-    if (!result.canceled && result.filePaths.length > 0) {
-      return result.filePaths[0];
-    }
-    return null;
-  });
+  // The "Paste" button: read the clipboard in the main process, so the page
+  // never needs a clipboard-read permission. Only plain text, only on request.
+  // (clipboard.readText() is asynchronous in current Electron versions: await it.)
+  handle('read-clipboard', async () => String((await clipboard.readText()) || '').slice(0, 2048));
 
-  ipcMain.handle('choose-download-folder', async () => {
+  // --- Download folder ---------------------------------------------------
+  handle('get-download-dir', async () => describeDownloadDir());
+
+  handle('choose-download-folder', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory'],
       title: 'Choose Download Folder',

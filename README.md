@@ -6,16 +6,30 @@ A free, open-source desktop app for downloading YouTube videos and audio, built 
 
 Run the installer, open the app, paste a link. No Node.js, Python or command line needed. The app sets itself up on first launch.
 
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="The first screen: paste a link, with Up to 4K, Whole playlists, Audio only and Private highlighted" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/quality.png" alt="A video loaded, with selectable quality cards from 360p to 2160p and the download size" width="355">
+  <img src="docs/screenshots/playlist.png" alt="A playlist loaded, with a checklist of videos and one Download button" width="355">
+</p>
+
+<p align="center"><sub>Follows your Windows light or dark setting.</sub></p>
+
 ## 🚀 Features
 
-- Download videos in the quality you choose, up to 4K, or audio only
-- Shows the video's title, thumbnail, channel and the file size of each quality before you download
-- Real-time progress with speed and time remaining
+- Download videos in the quality you choose, up to 4K, or audio only, picked from clear quality cards that show each size before you download
+- A clean interface that follows your Windows light or dark setting, with a one-click **Paste** button
+- Real-time progress with speed and time remaining, also on the taskbar button
+- A Windows notification when a download finishes while you're in another window, and the PC won't go to sleep mid-download
 - **Download whole playlists**: pick the videos and a quality, and they're saved in order into a folder named after the playlist
-- Download history with one-click copy of the link
-- Choose where files are saved
+- Cancel any download, and jump straight to the finished file with **Show in folder**
+- Remembers your download folder and your history between launches
+- Plain-English error messages ("This video is private", "Your disk is full"), not raw logs
 - Installs per user (no admin rights) and sets up its own tools on first launch
 - Keeps yt-dlp up to date automatically, because YouTube changes often
+- Hardened: the window can't be pointed at other websites, links are validated, and the app uses a current Electron
 
 ## 💾 Installing (Windows)
 
@@ -38,11 +52,11 @@ Run the installer, open the app, paste a link. No Node.js, Python or command lin
 ## 🎯 How to Use
 
 1. **Open the app** (the first time, wait for setup to finish)
-2. **Paste a YouTube link**
-3. **Click "Get info"** to see the title, thumbnail and the available qualities with their sizes
+2. **Paste a video link** (press Enter or click **Get info**)
+3. See the title, thumbnail and the available qualities with their sizes
 4. **Pick a format** from the dropdown, or choose _Audio only_
-5. **Click "Download"**. Use **Change** beside "Save to" to pick another folder
-6. Files are saved to `Downloads\YT-Downloads` unless you choose otherwise
+5. **Click "Download"**. Click **Cancel** to stop it. When it finishes, **Show in folder** reveals the file
+6. Files are saved to `Downloads\YT-Downloads` unless you choose another folder with **Change**; the app remembers your choice
 
 ### Downloading a playlist
 
@@ -69,6 +83,7 @@ On Windows you can double-click **`start.bat`** instead. It runs `npm install` f
 - You do **not** need to install yt-dlp or ffmpeg yourself. When running from source the app looks for them in this order: its own downloaded copy, then `yt-dlp.exe` / `ffmpeg.exe` next to `main.js`, then your `PATH`. If none are found it downloads them, exactly like the installed version.
 - DevTools are off by default. To open them (PowerShell): `$env:OPEN_DEVTOOLS=1; npm run dev`
 - Prefer two terminals? Run `npm run react-bg` in one and `npm start` in the other.
+- `npm test` runs the automated tests (links, error messages, folder names, size estimates, security checks, saved settings).
 
 ## ⚡ Building the installer
 
@@ -103,9 +118,23 @@ This compiles the UI and produces `dist/Video-Downloader-Setup-<version>.exe` (W
         ├── playlistService.js # Lists playlists, downloads the chosen videos in turn
         ├── formatHelpers.js   # File-size estimates per quality
         ├── ipcHandlers.js     # Messages between the UI and main process
-        ├── command.js         # Safely handles tool paths containing spaces
-        └── utils.js           # Download folder handling
+        ├── security.js        # Only the app's own page may navigate or call in
+        ├── errors.js          # Turns yt-dlp output into plain-English messages
+        ├── jobs.js            # Keep-awake, taskbar progress, notifications
+        ├── url.js, command.js, process.js   # Link checks, safe paths, stopping downloads
+        └── utils.js           # Download folder, remembered between launches
+├── tests/                      # Automated tests (npm test)
+└── assets/icon.png            # App icon
 ```
+
+## 🔒 Security
+
+- The window can only ever show the app's own page; navigation and popups are blocked and no browser permissions are granted.
+- Every call from the page into the app is checked to come from that page, and a Content-Security-Policy stops anything else running.
+- Links are checked before they reach yt-dlp (only `http(s)://`, never something that looks like an option), and download formats are restricted to a safe set.
+- The packaged `.exe` has Electron's "fuses" set so it can't be repurposed as a general Node.js runtime and only loads its own bundled code.
+- Downloaded tools are verified against the publisher's SHA-256 checksum, folder names are made safe for Windows, and nothing is sent anywhere: there is no tracking.
+- Found a problem? Please open an issue on GitHub.
 
 ## 🛠️ How it works
 

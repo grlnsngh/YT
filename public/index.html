@@ -2,14 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!--
+      Content-Security-Policy: only our own scripts may run, nothing can be
+      embedded, and the only network the page itself talks to is the dev server
+      (for hot reload). Thumbnails may come from any https site.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws://localhost:3000 http://localhost:3000; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0d0e10" />
     <meta
       name="description"
-      content="Free YouTube video downloader using Electron and yt-dlp"
+      content="Free desktop app for downloading videos and audio, built with Electron and yt-dlp"
     />
-    <title>YouTube Video Downloader</title>
+    <title>Video Downloader</title>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

@@ -1,4 +1,14 @@
 import React from 'react';
+import Icon from './Icons';
+import { formatRelativeTime } from '../utils/formatters';
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
 
 const DownloadHistory = ({
   downloadHistory,
@@ -7,35 +17,53 @@ const DownloadHistory = ({
 }) => {
   if (downloadHistory.length === 0) return null;
 
+  // newest first
+  const items = [...downloadHistory].reverse();
+
   return (
-    <div className="history-section">
+    <section className="card history-section" aria-labelledby="history-heading">
       <div className="history-header">
-        <h3>Recent downloads</h3>
+        <h3 id="history-heading">Recent downloads</h3>
         <button onClick={onClearHistory} className="clear-button">
           Clear
         </button>
       </div>
-      <div className="history-list">
-        {downloadHistory.map((item) => (
-          <div key={`${item.url}-${item.timestamp}`} className="history-item">
+      <ul className="history-list">
+        {items.map((item) => (
+          <li key={`${item.url}-${item.timestamp}`} className="history-item">
+            <div className="history-thumb" aria-hidden="true">
+              {item.thumbnail ? (
+                <img
+                  src={item.thumbnail}
+                  alt=""
+                  loading="lazy"
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+              ) : null}
+              <Icon name={item.kind === 'playlist' ? 'list' : 'film'} size={18} />
+            </div>
             <div className="history-content">
-              <div className="history-title" title={item.title}>
-                {item.title || 'Unknown title'}
+              <div className="history-title" title={item.title}>{item.title || 'Unknown title'}</div>
+              <div className="history-meta">
+                <span className="history-timestamp">
+                  {item.at ? formatRelativeTime(item.at) : item.timestamp}
+                </span>
+                {hostOf(item.url) && <span className="history-url">{hostOf(item.url)}</span>}
               </div>
-              <div className="history-url">{item.url}</div>
-              <div className="history-timestamp">{item.timestamp}</div>
             </div>
             <button
+              type="button"
               onClick={() => onCopyUrl(item.url)}
-              className="copy-url-button"
-              title="Copy link to clipboard"
+              className="icon-button copy-url-button"
+              title="Copy link"
+              aria-label={`Copy link for ${item.title || 'this download'}`}
             >
-              Copy link
+              <Icon name="copy" size={16} />
             </button>
-          </div>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 };
 

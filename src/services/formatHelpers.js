@@ -6,6 +6,84 @@
 const { spawn } = require('child_process');
 const { splitCommand } = require('./command');
 
+// "36.0 MB", "1.20 GB" or "unknown size", the way the format list shows it.
+function formatSizeString(bytes) {
+  if (!(bytes > 0)) return 'unknown size';
+  return bytes > 1024 * 1024 * 1024
+    ? (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+    : (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+// Size of one stream in bytes, from what yt-dlp already told us. Falls back to
+// bitrate x duration when no size is given. 0 means unknown.
+function bytesOfStream(stream, duration) {
+  if (!stream) return 0;
+  const exact = stream.filesize || stream.filesize_approx;
+  if (exact) return exact;
+  return stream.tbr && duration ? Math.round(stream.tbr * 125 * duration) : 0;
+}
+
+// yt-dlp's default preference between codecs (higher is better).
+function videoCodecRank(vcodec = '') {
+  if (/^av01/.test(vcodec)) return 6;
+  if (/^vp0?9\.2/.test(vcodec)) return 5;
+  if (/^vp0?9/.test(vcodec)) return 4;
+  if (/^(hev|hvc|h265)/.test(vcodec)) return 3;
+  if (/^(avc|h264)/.test(vcodec)) return 2;
+  return 1;
+}
+function audioCodecRank(acodec = '') {
+  if (/^opus/.test(acodec)) return 5;
+  if (/^vorbis/.test(acodec)) return 4;
+  if (/^(mp4a|aac)/.test(acodec)) return 3;
+  return 1;
+}
+
+const isDirectStream = (f) => !/m3u8|dash_frag|ism/i.test(f.protocol || '');
+
+// The audio stream yt-dlp's "bestaudio" would choose: the original-language,
+// non-DRC track with the best codec, then the highest bitrate.
+function pickBestAudio(formats) {
+  const audio = formats.filter(
+    (f) => f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none') && !/drc/i.test(f.format_id || '')
+  );
+  const direct = audio.filter(isDirectStream);
+  const pool = direct.length ? direct : audio;
+  return pool.sort(
+    (a, b) =>
+      (b.language_preference || 0) - (a.language_preference || 0) ||
+      audioCodecRank(b.acodec) - audioCodecRank(a.acodec) ||
+      (b.abr || b.tbr || 0) - (a.abr || a.tbr || 0)
+  )[0] || null;
+}
+
+// Estimated download size, in bytes, of "the best video at this height plus the
+// best audio", which is what the Download button fetches. 0 if it can't be told
+// from the data (callers can then ask yt-dlp). No extra processes needed.
+function estimateQualityBytes(info, height) {
+  const formats = info.formats || [];
+  const videoOnly = formats.filter(
+    (f) => f.vcodec && f.vcodec !== 'none' && (!f.acodec || f.acodec === 'none') && f.height === height
+  );
+  const direct = videoOnly.filter(isDirectStream);
+  const pool = direct.length ? direct : videoOnly;
+  const bestVideo = pool.sort(
+    (a, b) =>
+      (b.fps || 0) - (a.fps || 0) ||
+      videoCodecRank(b.vcodec) - videoCodecRank(a.vcodec) ||
+      (b.tbr || 0) - (a.tbr || 0)
+  )[0];
+
+  if (bestVideo) {
+    const videoBytes = bytesOfStream(bestVideo, info.duration);
+    const audioBytes = bytesOfStream(pickBestAudio(formats), info.duration);
+    return videoBytes ? videoBytes + audioBytes : 0;
+  }
+  // No separate video stream at this height: use a pre-merged one.
+  const merged = formats.find((f) => f.vcodec && f.vcodec !== 'none' && f.acodec && f.acodec !== 'none' && f.height === height);
+  return bytesOfStream(merged, info.duration);
+}
+
 /**
  * Get the size string for a given format (video+audio or single).
  * @param {string} ytdlpCommand - The yt-dlp command to use.
@@ -134,14 +212,24 @@ function groupVideoQualities(videoFormats) {
  * "1080p (Full HD) · 1600×1200" (dimensions shown when the video isn't 16:9).
  */
 function qualityName({ tier, height, width }) {
-  let label = `${tier}p`;
-  if (tier >= 2160) label += ' (4K Ultra HD)';
-  else if (tier >= 1440) label += ' (2K Quad HD)';
-  else if (tier >= 1080) label += ' (Full HD)';
-  else if (tier >= 720) label += ' (HD)';
-  else if (tier >= 480) label += ' (SD)';
-  if (width && Math.abs(height - tier) > 2) label += ` · ${width}×${height}`;
-  return label;
+  const { label, badge, dimensions } = qualityParts({ tier, height, width });
+  return label + (badge ? ` (${badge})` : '') + (dimensions ? ` · ${dimensions}` : '');
+}
+
+/**
+ * The same information as qualityName, split up for the quality picker:
+ * { label: "2160p", badge: "4K Ultra HD" | null, dimensions: "3840×1620" | null }.
+ * Dimensions are only given when the video isn't 16:9.
+ */
+function qualityParts({ tier, height, width }) {
+  let badge = null;
+  if (tier >= 2160) badge = '4K Ultra HD';
+  else if (tier >= 1440) badge = '2K Quad HD';
+  else if (tier >= 1080) badge = 'Full HD';
+  else if (tier >= 720) badge = 'HD';
+  else if (tier >= 480) badge = 'SD';
+  const dimensions = width && Math.abs(height - tier) > 2 ? `${width}×${height}` : null;
+  return { label: `${tier}p`, badge, dimensions };
 }
 
 module.exports = {
@@ -149,4 +237,9 @@ module.exports = {
   getSizeForFormatSingle,
   groupVideoQualities,
   qualityName,
+  qualityParts,
+  estimateQualityBytes,
+  pickBestAudio,
+  bytesOfStream,
+  formatSizeString,
 };

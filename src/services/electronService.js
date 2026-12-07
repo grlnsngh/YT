@@ -19,6 +19,32 @@ class ElectronService {
     this.api.removeAllListeners('formats-received');
   }
 
+  // --- Single video extras ---
+  async cancelDownload() {
+    if (!this.isAvailable()) return false;
+    return await this.api.cancelDownload();
+  }
+
+  async showLastDownload() {
+    if (!this.isAvailable()) return false;
+    return await this.api.showLastDownload();
+  }
+
+  async getAppInfo() {
+    if (!this.isAvailable()) return null;
+    return await this.api.getAppInfo();
+  }
+
+  async readClipboard() {
+    if (!this.isAvailable()) return '';
+    return await this.api.readClipboard();
+  }
+
+  async getDownloadDir() {
+    if (!this.isAvailable()) return null;
+    return await this.api.getDownloadDir();
+  }
+
   // --- Playlists ---
   async getPlaylistInfo(url) {
     if (!this.isAvailable()) throw new Error('Electron API not available');

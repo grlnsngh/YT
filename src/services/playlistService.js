@@ -8,10 +8,14 @@
 
 const path = require("node:path");
 const fs = require("fs");
-const { spawn, execSync } = require("child_process");
+const { spawn } = require("child_process");
 const { splitCommand } = require("./command");
 const { getCurrentDownloadDir } = require("./utils");
 const downloadService = require("./downloadService");
+const { lastErrorLine } = require("./errors");
+const { killProcessTree } = require("./process");
+const { normalizeMediaUrl } = require("./url");
+const jobs = require("./jobs");
 
 // Cap how much of a very large playlist we list, to keep the UI responsive.
 const MAX_PLAYLIST_ITEMS = 500;
@@ -37,31 +41,32 @@ function qualityToFormat(quality) {
 
 // Pull the playlist id out of any YouTube link that carries one.
 function getListId(url) {
+  const safe = normalizeMediaUrl(url);
+  if (!safe) return null;
   try {
-    return new URL(url).searchParams.get("list");
+    return new URL(safe).searchParams.get("list");
   } catch {
     return null;
   }
 }
 
+// Names Windows reserves for devices; a folder can't be called any of these.
+const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
 // A folder name that is valid on Windows.
 function sanitizeFolderName(name) {
-  const cleaned = String(name || "")
+  let cleaned = String(name || "")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
     .replace(/[. ]+$/g, "")
     .trim()
     .slice(0, 100);
+  if (RESERVED_NAMES.test(cleaned)) cleaned = `_${cleaned}`;
   return cleaned || "Playlist";
 }
 
 // Last "ERROR: ..." line of yt-dlp's output, without the noisy prefix.
 function shortError(text) {
-  const lines = String(text || "").split(/\r?\n/);
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].match(/ERROR:\s*(?:\[[^\]]+\]\s*[\w-]+:\s*)?(.+)/);
-    if (m) return m[1].trim().slice(0, 200);
-  }
-  return "Download failed";
+  return lastErrorLine(text).slice(0, 200) || "Download failed";
 }
 
 // ---------------------------------------------------------------------------
@@ -158,16 +163,6 @@ async function getPlaylistInfo(ytdlpCommand, url) {
 let active = null; // { cancelled, proc } while a playlist download is running
 let lastFolder = null;
 
-function killTree(proc) {
-  if (!proc || !proc.pid) return;
-  try {
-    // yt-dlp.exe is a launcher that spawns a child, so kill the whole tree.
-    execSync(`taskkill /PID ${proc.pid} /T /F`, { stdio: "ignore" });
-  } catch {
-    try { proc.kill(); } catch {}
-  }
-}
-
 // payload: { title, count, quality, entries: [{ id, index, title }] }
 async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
   if (!ytdlpCommand) return { success: false, error: "yt-dlp command not set" };
@@ -193,11 +188,14 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
   const failed = [];
   let downloaded = 0;
 
+  // Keep the PC awake and show overall progress on the taskbar for the whole job.
+  jobs.beginJob();
   try {
     for (let i = 0; i < total; i++) {
       if (state.cancelled) break;
       const entry = entries[i];
       send("playlist-progress", { phase: "item-start", position: i + 1, total, index: entry.index, title: entry.title });
+      jobs.setTaskbarProgress(mainWindow, i / total);
 
       const prefix = String(entry.index || i + 1).padStart(padWidth, "0");
       const result = await downloadService.downloadVideo(
@@ -210,6 +208,15 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
           progressChannel: "playlist-item-progress",
           onProcess: (proc) => (state.proc = proc),
           isCancelled: () => state.cancelled,
+          // item progress is 0-100; the video+audio passes restart it, so keep the
+          // overall bar from stepping backwards within a video
+          onProgress: (() => {
+            let best = 0;
+            return (pct) => {
+              best = Math.max(best, pct);
+              jobs.setTaskbarProgress(mainWindow, (i + best / 100) / total);
+            };
+          })(),
         }
       );
 
@@ -217,7 +224,7 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
       if (result.success) {
         downloaded++;
       } else {
-        failed.push({ index: entry.index, title: entry.title, error: shortError(result.error) });
+        failed.push({ index: entry.index, title: entry.title, error: result.error || "Download failed" });
       }
       send("playlist-progress", {
         phase: "item-done",
@@ -230,6 +237,7 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
     }
   } finally {
     active = null;
+    jobs.endJob(mainWindow);
   }
 
   const summary = {
@@ -240,6 +248,14 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
     total,
     folder,
   };
+  if (!state.cancelled) {
+    jobs.notify(
+      mainWindow,
+      failed.length === 0 ? "Playlist downloaded" : "Playlist finished with errors",
+      `${downloaded} of ${total} video${total === 1 ? "" : "s"} downloaded` +
+        (failed.length ? `, ${failed.length} failed.` : ".")
+    );
+  }
   send("playlist-complete", summary);
   return summary;
 }
@@ -247,7 +263,7 @@ async function downloadPlaylist(ytdlpCommand, payload, mainWindow) {
 function cancelPlaylist() {
   if (!active) return false;
   active.cancelled = true;
-  killTree(active.proc);
+  killProcessTree(active.proc);
   return true;
 }
 

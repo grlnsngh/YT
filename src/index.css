@@ -1,50 +1,120 @@
+/* ==========================================================================
+   Design tokens. The app follows the system theme: dark by default, light
+   when Windows is set to light. Components only use these variables.
+   ========================================================================== */
+
 :root {
   color-scheme: dark;
 
-  /* Surfaces */
-  --bg: #0d0e10;
-  --surface: #15171a;
-  --surface-2: #1b1e22;
-  --surface-3: #23272d;
-  --field: #0f1114;
+  /* Surfaces, darkest to lightest */
+  --bg: #0b0c0e;
+  --surface: #121417;
+  --surface-2: #171a1e;
+  --surface-3: #1e2227;
+  --field: #0e1013;
 
   /* Lines */
-  --border: #272a30;
-  --border-strong: #363b44;
+  --border: #22262d;
+  --border-strong: #323843;
 
-  /* Text */
-  --text: #e9eaec;
-  --text-2: #a0a6b0;
-  --text-3: #6f7681;
+  /* Text (all meet WCAG AA on every surface above) */
+  --text: #ecedef;
+  --text-2: #a6adb8;
+  --text-3: #8b929d;
 
-  /* Accent (primary action + progress only) */
+  /* Brand accent: primary actions and selection only */
   --accent: #d92f25;
   --accent-hover: #c42a21;
-  --focus: #8ab4ff;
+  --accent-press: #ae231b;
+  --accent-text: #ff6b60;
+  --accent-soft: rgba(217, 47, 37, 0.11);
+  --on-accent: #ffffff;
 
+  /* Status */
+  --success: #5fbf8a;
+  --success-soft: rgba(95, 191, 138, 0.14);
+  --danger: #ff8b83;
+  --danger-soft: rgba(217, 47, 37, 0.12);
+  --danger-border: rgba(217, 47, 37, 0.5);
+
+  --focus: #8ab4ff;
+  --scrim: rgba(8, 9, 11, 0.78);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.22);
+  --shadow-pop: 0 8px 30px rgba(0, 0, 0, 0.5);
+
+  /* Shape and rhythm */
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f5f6f8;
+    --surface-3: #eceef2;
+    --field: #ffffff;
+
+    --border: #e3e6eb;
+    --border-strong: #cfd4dc;
+
+    --text: #14171c;
+    --text-2: #475160;
+    --text-3: #5c6877;
+
+    --accent: #d92f25;
+    --accent-hover: #c42a21;
+    --accent-press: #ae231b;
+    --accent-text: #c0271e;
+    --accent-soft: rgba(217, 47, 37, 0.08);
+
+    --success: #17703f;
+    --success-soft: rgba(23, 112, 63, 0.1);
+    --danger: #b3261e;
+    --danger-soft: rgba(217, 47, 37, 0.07);
+    --danger-border: rgba(179, 38, 30, 0.4);
+
+    --focus: #2563eb;
+    --scrim: rgba(15, 17, 20, 0.78);
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.06);
+    --shadow-pop: 0 8px 30px rgba(16, 24, 40, 0.18);
+  }
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
   margin: 0;
   background: var(--bg);
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
-    Roboto, sans-serif;
+  color: var(--text);
+  font-family: var(--font);
   font-size: 14px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
 ::selection {
-  background: rgba(138, 180, 255, 0.3);
+  background: var(--accent-soft);
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
+  width: 12px;
+  height: 12px;
 }
 
 ::-webkit-scrollbar-track {
@@ -53,10 +123,10 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
-  border: 2px solid var(--bg);
-  border-radius: 6px;
+  border: 3px solid var(--surface);
+  border-radius: 8px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a515c;
+  background: var(--text-3);
 }
