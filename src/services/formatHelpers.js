@@ -4,7 +4,7 @@
  */
 
 const { spawn } = require('child_process');
-const { splitCommand } = require('./command');
+const { splitCommand, JS_RUNTIME_ARGS } = require('./command');
 
 // "36.0 MB", "1.20 GB" or "unknown size", the way the format list shows it.
 function formatSizeString(bytes) {
@@ -137,7 +137,7 @@ async function getSizeForFormatSingle(ytdlpCommand, formatString, url) {
     const { file: mainCmd, args: baseArgs } = splitCommand(ytdlpCommand);
     // --no-playlist is essential: for a link like watch?v=X&list=RD... (a YouTube
     // "Mix" has ~1,000 videos) every size lookup would otherwise walk the whole list.
-    const args = [...baseArgs, '--no-playlist', '-f', formatString, '--no-download', '--print', '%(filesize)d', '--print', '%(filesize_approx)d', url];
+    const args = [...baseArgs, ...JS_RUNTIME_ARGS, '--no-playlist', '-f', formatString, '--no-download', '--print', '%(filesize)d', '--print', '%(filesize_approx)d', url];
     let output = '';
     const proc = spawn(mainCmd, args, { windowsHide: true });
     proc.stdout.on('data', (data) => {

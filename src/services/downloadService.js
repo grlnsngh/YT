@@ -7,7 +7,8 @@ const { spawn } = require("child_process");
 const { StringDecoder } = require("node:string_decoder");
 const fs = require("fs");
 const { getCurrentDownloadDir } = require("./utils");
-const { splitCommand } = require("./command");
+const { splitCommand, JS_RUNTIME_ARGS } = require("./command");
+const { logFailure } = require("./errorLog");
 const {
   isPlaylistOnlyUrl,
   PLAYLIST_MESSAGE,
@@ -210,6 +211,7 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       ...baseArgs,
       "--encoding",
       "utf-8",
+      ...JS_RUNTIME_ARGS,
       // A link like watch?v=X&list=RD... is a video that belongs to a playlist
       // or YouTube "Mix". Without this, yt-dlp would download the whole list.
       "--no-playlist",
@@ -313,7 +315,9 @@ async function downloadVideo(ytdlpCommand, url, format, mainWindow, opts = {}) {
       } else if (code === 0) {
         resolve({ success: true, filePath: finished, url });
       } else {
-        resolve({ success: false, error: friendlyError(errorOutput), details: errorOutput, url });
+        const error = friendlyError(errorOutput);
+        logFailure("Download", url, error, errorOutput);
+        resolve({ success: false, error, details: errorOutput, url });
       }
     });
     ytdlp.on("error", (err) => {
@@ -403,6 +407,7 @@ async function getVideoInfo(ytdlpCommand, url) {
       ...baseArgs,
       "--encoding",
       "utf-8",
+      ...JS_RUNTIME_ARGS,
       "-j",
       "--no-playlist",
       safeUrl,
@@ -432,7 +437,9 @@ async function getVideoInfo(ytdlpCommand, url) {
           reject(new Error("Couldn't read the video's details from that link."));
         }
       } else {
-        reject(new Error(friendlyError(errorOutput, "Couldn't get that video's details.")));
+        const error = friendlyError(errorOutput, "Couldn't get that video's details.");
+        logFailure("Video info", url, error, errorOutput);
+        reject(new Error(error));
       }
     });
     ytdlp.on("error", (err) => {

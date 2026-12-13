@@ -234,6 +234,8 @@ When running from source with your own copy of yt-dlp, update it yourself: `.\yt
 - Check that the YouTube URL is valid
 - Some videos are restricted, private or age-gated
 - Try a different format
+- **"The website refused the download (error 403)"**: YouTube turned the request away. Wait a few minutes, then restart the app so it updates yt-dlp. YouTube also works best when [Node.js](https://nodejs.org) or [Deno](https://deno.com) is installed, because yt-dlp uses one to unlock some streams.
+- The message shown is a short summary. What yt-dlp actually said is saved in `%APPDATA%\Video Downloader\logs\errors.log`.
 
 ### Large files take a long time
 

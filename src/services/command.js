@@ -12,4 +12,9 @@ function splitCommand(cmd) {
   return { file: parts[0], args: parts.slice(1) };
 }
 
-module.exports = { splitCommand };
+// YouTube needs a JavaScript runtime to unlock some streams; without one the
+// download can fail with HTTP 403. yt-dlp only looks for Deno by itself, so
+// also let it use Node. A runtime that isn't installed is simply skipped.
+const JS_RUNTIME_ARGS = ["--js-runtimes", "node"];
+
+module.exports = { splitCommand, JS_RUNTIME_ARGS };

@@ -34,6 +34,10 @@ const RULES = [
     "This video needs you to be signed in, which this app can't do."],
   [/HTTP Error (404|410)/i,
     "That page wasn't found. Check the link and try again."],
+  // The site answered but refused the download, so it is not a network problem.
+  // Usually an out-of-date yt-dlp, which the app refreshes each time it starts.
+  [/HTTP Error 403|403: Forbidden/i,
+    "The website refused the download (error 403). Try again in a few minutes. If it keeps happening, restart the app so it can update its downloader."],
   [/getaddrinfo|network is unreachable|connection (reset|refused|aborted)|timed out|timeout|name resolution|unable to download (webpage|api page|video data)/i,
     "Couldn't reach the website. Check your internet connection and try again."],
 ];
@@ -48,10 +52,23 @@ function lastErrorLine(text) {
   return "";
 }
 
+// The part of yt-dlp's output that says why it stopped: from its last "ERROR:"
+// line to the end. Everything before that is progress, retries and warnings (a
+// "timed out" retry that later worked, the video's own title...), and none of it
+// should decide the message. With no ERROR line, the last few lines will do.
+function failureSection(text) {
+  const lines = text.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (/ERROR:/.test(lines[i])) return lines.slice(i).join("\n");
+  }
+  return lines.filter((l) => l.trim()).slice(-5).join("\n");
+}
+
 function friendlyError(raw, fallback = "The download failed.") {
   const text = String(raw || "");
+  const reason = failureSection(text);
   for (const [pattern, message] of RULES) {
-    if (pattern.test(text)) return message;
+    if (pattern.test(reason)) return message;
   }
   const line = lastErrorLine(text);
   return line ? line.slice(0, 200) : fallback;
